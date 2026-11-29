@@ -9,7 +9,7 @@
 - **Fixed:** Network and NAT diagnostics avoid probe interference and incorrect results on split external routes.
 - **Fixed:** Same-network devices prioritize local direct connections and avoid unnecessary external hairpin routes.
 - **Added:** Device details show the current transport address, local or external direct path, and direct or relay latency. Tap the address to copy it.
-- **Added:** A settings badge indicates a newer published Android version and links to the download page. Updates remain manually installed; self-hosted mode does not perform this platform check.
+- **Added:** A settings badge indicates a newer published Android version and links directly to the Android download page. Updates remain manually installed; self-hosted mode does not perform this platform check.
 - **Changed:** Updated the bundled Calabi core to 2.11.0.
 
 Install over the existing official app to retain account, device identity and settings. The package remains net.calabi.app and uses the established signing certificate. The version code is 3003000.

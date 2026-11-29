@@ -204,7 +204,7 @@ fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit,
                                 ActionRow(
                                     stringResource(R.string.product_update_download),
                                     onClick = {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://calabi.net/download")))
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://calabi.net/download?product=android")))
                                     },
                                     color = Palette.accent,
                                 ) {
