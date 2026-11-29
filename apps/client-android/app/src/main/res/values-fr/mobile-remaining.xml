@@ -102,6 +102,8 @@
     <string name="rdp_disconnect">Déconnecter</string>
     <string name="rdp_connecting">Connexion…</string>
     <string name="rdp_keyboard">Clavier</string>
+    <string name="rdp_auto_keyboard">Clavier automatique</string>
+    <string name="rdp_auto_keyboard_hint">S\'ouvre dans les champs de texte ; désactivé avec un clavier physique</string>
     <string name="rdp_trackpad">Pavé tactile</string>
     <string name="rdp_direct_touch">Toucher direct</string>
     <string name="rdp_drag">Glisser</string>

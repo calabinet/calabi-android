@@ -52,6 +52,7 @@ import net.calabi.app.ui.Palette
 import net.calabi.app.ui.Styles
 import net.calabi.app.ui.ActionRow
 import net.calabi.app.ui.Group
+import net.calabi.app.ui.SwitchRow
 import org.json.JSONObject
 
 /** Internal remote desktop preview, launched from a selected Mesh device. */
@@ -60,8 +61,10 @@ class RdpActivity : ComponentActivity() {
     private var session: RdpSession? = null
     private var desktopPresentation = false
     private var resumed by mutableStateOf(false)
+    private var hardwareKeyboard by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hardwareKeyboard = RdpHardwareKeyboard.isConnected(this)
         // Dispatch IME insets to Compose as well as resizing the canvas (Android 10+).
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
@@ -99,10 +102,11 @@ class RdpActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        hardwareKeyboard = RdpHardwareKeyboard.isConnected(this)
         session?.view?.let { view -> view.post { view.refreshRemoteViewport() } }
     }
 
-    override fun onResume() { super.onResume(); resumed = true; session?.foreground() }
+    override fun onResume() { super.onResume(); resumed = true; hardwareKeyboard = RdpHardwareKeyboard.isConnected(this); session?.foreground() }
     override fun onPause() {
         resumed = false
         if (isFinishing) session?.close() else session?.background()
@@ -142,6 +146,7 @@ class RdpActivity : ComponentActivity() {
         var help by remember { mutableStateOf(false) }
         val displayPrefs = remember { getSharedPreferences("rdp-display", MODE_PRIVATE) }
         var trackpad by remember { mutableStateOf(displayPrefs.getBoolean("trackpad", false)) }
+        var autoKeyboard by remember { mutableStateOf(displayPrefs.getBoolean("auto_keyboard", true)) }
         var preferredPortrait by remember { mutableStateOf(displayPrefs.getBoolean("portrait", false)) }
         var fabRight by remember { mutableStateOf(displayPrefs.getBoolean("fab_right", true)) }
         var fabYFraction by remember { mutableFloatStateOf(displayPrefs.getFloat("fab_y", 0.82f)) }
@@ -231,17 +236,26 @@ class RdpActivity : ComponentActivity() {
             val dm = resources.displayMetrics
             return scaleOption.resolve(dm.density, targetQuality, maxOf(dm.widthPixels, dm.heightPixels))
         }
+        fun showKeyboard() {
+            active?.view?.let { view ->
+                view.requestFocus()
+                val ime = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                ime.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
         fun hideKeyboard() {
             active?.view?.let { view ->
                 val ime = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
                 ime.hideSoftInputFromWindow(view.windowToken, 0)
             }
         }
-        fun toggleKeyboard(currentlyVisible: Boolean = false) {
+        fun toggleKeyboard(currentlyVisible: Boolean = false, onManualToggle: (Boolean) -> Unit = {}) {
             active?.view?.let { view ->
                 view.requestFocus()
                 val ime = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                if (currentlyVisible || androidx.core.view.ViewCompat.getRootWindowInsets(view)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true) {
+                val isVisible = currentlyVisible || androidx.core.view.ViewCompat.getRootWindowInsets(view)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                onManualToggle(!isVisible)
+                if (isVisible) {
                     ime.hideSoftInputFromWindow(view.windowToken, 0)
                 } else {
                     ime.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
@@ -253,6 +267,25 @@ class RdpActivity : ComponentActivity() {
             val status by running.state.collectAsState()
             val interactive by running.interactive.collectAsState()
             val touchReady by running.touchReady.collectAsState()
+            val imeFocus by running.imeFocus.collectAsState()
+            val autoIme = remember(running) { RdpAutoImeController(enabled = autoKeyboard, hardwareKeyboard = hardwareKeyboard) }
+            var pendingAutoHide by remember(running) { mutableIntStateOf(0) }
+            fun applyAutoIme(action: RdpAutoImeController.Action) {
+                when (action) {
+                    RdpAutoImeController.Action.SHOW -> { pendingAutoHide = 0; showKeyboard() }
+                    RdpAutoImeController.Action.HIDE_NOW -> { pendingAutoHide = 0; hideKeyboard() }
+                    RdpAutoImeController.Action.HIDE_DELAYED -> pendingAutoHide++
+                    RdpAutoImeController.Action.CANCEL_HIDE -> pendingAutoHide = 0
+                    RdpAutoImeController.Action.NONE -> Unit
+                }
+            }
+            LaunchedEffect(pendingAutoHide) {
+                if (pendingAutoHide > 0) {
+                    delay(RdpAutoImeController.HIDE_DEBOUNCE_MS)
+                    if (autoIme.onDelayedHideFired() == RdpAutoImeController.Action.HIDE_NOW) hideKeyboard()
+                    pendingAutoHide = 0
+                }
+            }
             val clipboardReady by running.clipboardReady.collectAsState()
             val clipboardResult by running.clipboardResult.collectAsState()
             val clipboardManager = remember { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
@@ -385,8 +418,29 @@ class RdpActivity : ComponentActivity() {
             val fallbackImePadding = with(density) { if (insetImePx == 0) legacyImePx.toDp() else 0.dp }
             val keyboardVisible = insetImePx > 0 || legacyImePx > 0
             LaunchedEffect(keyboardVisible) {
+                autoIme.onKeyboardVisibilityChanged(keyboardVisible)
                 if (!keyboardVisible) modifiers = 0
                 running.view?.setImeVisible(keyboardVisible)
+            }
+            LaunchedEffect(imeFocus, interactive, status.first) {
+                if (interactive && status.first == 1) {
+                    running.view?.updateImeFocus(imeFocus)
+                    applyAutoIme(
+                        autoIme.onRemoteFocus(
+                            focus = imeFocus,
+                            nowMs = android.os.SystemClock.uptimeMillis(),
+                        )
+                    )
+                } else {
+                    pendingAutoHide = 0
+                    autoIme.reset()
+                }
+            }
+            LaunchedEffect(hardwareKeyboard) {
+                applyAutoIme(autoIme.onHardwareKeyboardChanged(hardwareKeyboard))
+            }
+            LaunchedEffect(autoKeyboard) {
+                applyAutoIme(autoIme.onEnabledChanged(autoKeyboard))
             }
             Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().imePadding().padding(bottom = fallbackImePadding)) {
                 if (status.first != 1) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -411,6 +465,19 @@ class RdpActivity : ComponentActivity() {
                 AndroidView(factory = { context -> RdpView(context, running).also { view ->
                     view.onZoomChanged = { zoom = it; originalSize = view.viewport.originalSize }
                     view.onModifiersChanged = { modifiers = it }
+                    view.onHardwareKeyboardChanged = { hardwareKeyboard = it }
+                    view.onPrimaryTap = { rx, ry ->
+                        val w = view.viewport.remoteWidth
+                        val h = view.viewport.remoteHeight
+                        if (w > 1 && h > 1) {
+                            val tapId = autoIme.onUserTap(nowMs = android.os.SystemClock.uptimeMillis())
+                            if (tapId != 0) {
+                                val normX = ((rx / (w - 1)) * 65535f).toInt().coerceIn(0, 65535)
+                                val normY = ((ry / (h - 1)) * 65535f).toInt().coerceIn(0, 65535)
+                                running.imeTap(tapId, normX, normY)
+                            }
+                        }
+                    }
                     running.view = view; view.requestFocus()
                 } }, update = { view ->
                     view.interactive = interactive && status.first == 1
@@ -443,7 +510,10 @@ class RdpActivity : ComponentActivity() {
                     if (controlsVisible) Surface(Modifier.align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter).padding(16.dp).consumeControlTouches(),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = Palette.surface, shadowElevation = 8.dp) {
                         Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RdpIconControl(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_keyboard), enabled = interactive && status.first == 1, onClick = { toggleKeyboard(keyboardVisible) })
+                            RdpIconControl(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_keyboard), enabled = interactive && status.first == 1, onClick = {
+                                pendingAutoHide = 0
+                                toggleKeyboard(keyboardVisible) { opening -> autoIme.onManualToggle(opening) }
+                            })
                             RdpIconControl(if (trackpad) R.drawable.ic_rdp_touchpad else R.drawable.ic_rdp_touch,
                                 stringResource(if (trackpad) R.string.rdp_trackpad else R.string.rdp_direct_touch),
                                 enabled = interactive && status.first == 1, selected = trackpad,
@@ -478,7 +548,11 @@ class RdpActivity : ComponentActivity() {
                         onToggleModifier = { bit -> modifiers = modifiers xor bit },
                         onPress = { scan -> running.view?.press(scan) },
                         onPasteFromPhone = ::quickPasteFromPhone,
-                        onHide = ::hideKeyboard,
+                        onHide = {
+                            pendingAutoHide = 0
+                            autoIme.onManualToggle(false)
+                            hideKeyboard()
+                        },
                     )
                 }
             }
@@ -527,6 +601,15 @@ class RdpActivity : ComponentActivity() {
                         }
                     }
                     Group {
+                        SwitchRow(
+                            title = stringResource(R.string.rdp_auto_keyboard),
+                            hint = stringResource(R.string.rdp_auto_keyboard_hint),
+                            checked = autoKeyboard,
+                            onCheckedChange = {
+                                autoKeyboard = it
+                                displayPrefs.edit().putBoolean("auto_keyboard", it).apply()
+                            },
+                        )
                         ActionRow(stringResource(R.string.rdp_gestures), onClick = { tools = false; help = true })
                         ActionRow(stringResource(R.string.rdp_statistics), onClick = { tools = false; statistics = true })
                     }

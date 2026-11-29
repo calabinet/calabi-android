@@ -102,6 +102,8 @@
     <string name="rdp_disconnect">연결 끊기</string>
     <string name="rdp_connecting">연결 중…</string>
     <string name="rdp_keyboard">키보드</string>
+    <string name="rdp_auto_keyboard">입력란에서 키보드 자동 표시</string>
+    <string name="rdp_auto_keyboard_hint">입력 상태에서 자동으로 열며, 물리 키보드 연결 시 일시 중지합니다</string>
     <string name="rdp_trackpad">트랙패드</string>
     <string name="rdp_direct_touch">직접 터치</string>
     <string name="rdp_drag">드래그</string>

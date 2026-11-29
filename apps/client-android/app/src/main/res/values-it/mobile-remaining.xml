@@ -102,6 +102,8 @@
     <string name="rdp_disconnect">Disconnetti</string>
     <string name="rdp_connecting">Connessione…</string>
     <string name="rdp_keyboard">Tastiera</string>
+    <string name="rdp_auto_keyboard">Mostra tastiera automaticamente</string>
+    <string name="rdp_auto_keyboard_hint">Si apre nei campi di testo; in pausa con tastiera fisica collegata</string>
     <string name="rdp_trackpad">Trackpad</string>
     <string name="rdp_direct_touch">Tocco diretto</string>
     <string name="rdp_drag">Trascina</string>

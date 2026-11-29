@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.3.0 — 2026-11-28
+
+- **Added:** Tapping a verified text field in a Windows remote desktop session opens the mobile keyboard automatically, including fields in elevated applications. Requires a Windows host upgraded to desktop 3.4.0 or core 2.11.0.
+- **Fixed:** Hardware video decoding on Kirin devices running Android 12 checks low-latency decoder support and retries configuration without it when necessary.
+- **Changed:** Remote desktop decoding and rendering use lazy initialization, pipelined hardware decoding and optimized pixel conversion for smoother high-frame-rate video.
+- **Added:** Encrypted relay-assisted synchronization of mesh discovery probes helps upgraded peers recover direct connections sooner.
+- **Fixed:** Network and NAT diagnostics avoid probe interference and incorrect results on split external routes.
+- **Changed:** Updated the bundled Calabi core to 2.11.0.
+
+Install over the existing official app to retain account, device identity and settings. The package remains net.calabi.app and uses the established signing certificate. The version code is 3003000.
+
 ## 3.2.0 — 2026-11-26
 
 - **Added:** Network and NAT diagnostics in the top-right connection sheet and Settings → Connection, displaying NAT1–NAT4 classification, peer-to-peer hole-punching guidance, network carrier, and default-masked external IP addresses in all ten languages.

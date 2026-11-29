@@ -59,7 +59,9 @@ internal class RdpViewport {
     fun configure(width: Int, height: Int, remoteWidth: Int, remoteHeight: Int) {
         val previousFit = fit
         val changedRemote = this.remoteWidth != remoteWidth || this.remoteHeight != remoteHeight
-        val orientationFlipped = this.width > 0 && this.height > 0 && ((width > height) != (this.width > this.height))
+        // An IME shrinking height keeps width identical; only treat a true width+aspect change as rotation.
+        val orientationFlipped = this.width > 0 && this.height > 0 &&
+            width != this.width && ((width > height) != (this.width > this.height))
         this.width = width; this.height = height
         this.remoteWidth = remoteWidth; this.remoteHeight = remoteHeight
         if (changedRemote) {
@@ -87,7 +89,9 @@ internal class RdpViewport {
             preImeOriginalSize = originalSize
             preImePixelScale = maxOf(stablePixelScale, previousPixelScale, pixelScale)
         }
-        zoom = RdpViewportMath.imeTargetZoom(preImePixelScale, fit, zoom, originalSize)
+        // Anchor against preImeZoom (not the inflated IME zoom) so as the keyboard animates closed
+        // and `fit` grows back, `pixelScale = fit * zoom` stays constant instead of blowing up then snapping.
+        zoom = RdpViewportMath.imeTargetZoom(preImePixelScale, fit, preImeZoom, originalSize)
         update()
         val scale = pixelScale
         panX = RdpViewportMath.focusPan(remoteX, remoteWidth, width, scale, 0.5f)

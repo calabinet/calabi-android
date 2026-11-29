@@ -6,10 +6,10 @@ internal object RdpNative {
         System.loadLibrary("freerdp3")
         System.loadLibrary("freerdp-client3")
         System.loadLibrary("calabi-rdp")
-        check(initialize(net.calabi.app.CalabiApp.instance.filesDir.absolutePath, RdpHardware.decoder))
+        check(initialize(net.calabi.app.CalabiApp.instance.filesDir.absolutePath, RdpHardware.decoder, RdpHardware.lowLatency))
     }.onFailure { android.util.Log.e("CalabiRdp", "Native component could not load", it) }.isSuccess
 
-    private external fun initialize(directory: String, decoder: String): Boolean
+    private external fun initialize(directory: String, decoder: String, lowLatency: Boolean): Boolean
 
     external fun create(callback: RdpSession, host: String, local: String, pin: String, user: String, domain: String, password: String, port: Int = 3389, binding: String = ""): Long
     external fun start(handle: Long): Boolean
@@ -25,6 +25,7 @@ internal object RdpNative {
     external fun destroy(handle: Long)
     external fun input(handle: Long, kind: Int, flags: Int, x: Int, y: Int): Boolean
     external fun touch(handle: Long, action: Int, pointerId: Int, x: Int, y: Int): Boolean
+    external fun imeTap(handle: Long, tapId: Int, normX: Int, normY: Int): Boolean
     external fun blit(handle: Long, bitmap: android.graphics.Bitmap): Boolean
     external fun clipboard(handle: Long, command: Int, text: String?, requestId: Int): Boolean
 }

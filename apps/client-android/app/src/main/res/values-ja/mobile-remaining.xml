@@ -102,6 +102,8 @@
     <string name="rdp_disconnect">切断</string>
     <string name="rdp_connecting">接続中…</string>
     <string name="rdp_keyboard">キーボード</string>
+    <string name="rdp_auto_keyboard">入力欄でキーボードを自動表示</string>
+    <string name="rdp_auto_keyboard_hint">入力状態で自動表示します（物理キーボード接続時は無効）</string>
     <string name="rdp_trackpad">トラックパッド</string>
     <string name="rdp_direct_touch">直接タッチ</string>
     <string name="rdp_drag">ドラッグ</string>

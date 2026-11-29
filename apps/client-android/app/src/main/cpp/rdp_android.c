@@ -7,6 +7,10 @@
 #include <poll.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/resource.h>
+#if defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include <errno.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -36,15 +40,17 @@
 #include <winpr/string.h>
 #include <winpr/wlog.h>
 #include "copy_binding_channel.h"
+#include "rdp_ime_channel.h"
 
 #define MAX_PIXELS (3840u * 2160u)
 #define QUEUE_SIZE 512
 #define MAX_TOUCH_CONTACTS 16
 typedef struct { int kind, flags, x, y, id; } Input;
+typedef struct { BYTE* data; size_t bytes; int width, height; uint64_t seq; } FrameSlot;
 typedef struct Session {
     JavaVM* vm;
     jobject callback;
-    jmethodID state_cb, frame_cb, verify_cb, clipboard_cb, recovery_cb, graphics_cb, touch_cb;
+    jmethodID state_cb, frame_cb, verify_cb, clipboard_cb, recovery_cb, graphics_cb, touch_cb, ime_cb;
     JNIEnv* worker_env;
     freerdp* rdp;
     rdpSettings* initial_settings;
@@ -52,6 +58,7 @@ typedef struct Session {
     uint64_t connected_at;
     pthread_t thread;
     pthread_mutex_t lock;
+    pthread_mutex_t blit_lock;
     atomic_bool stopped;
     atomic_bool foreground;
     atomic_bool release_pending;
@@ -76,8 +83,7 @@ typedef struct Session {
     BOOL keys[512];
     UINT16 buttons, pointer_x, pointer_y, unicode_down;
     int port, started, width, height, certificate_verified, certificate_rejected;
-    BYTE* frame;
-    size_t frame_bytes;
+    FrameSlot slot_write, slot_ready, slot_read;
     uint64_t frames, rendered, begun;
     uint64_t input_count, event_checks, copied_bytes;
     uint64_t presented_frames;
@@ -88,12 +94,35 @@ typedef struct Session {
     Input queue[QUEUE_SIZE];
     unsigned read_pos, write_pos;
     CalabiClipboard clipboard;
+    CalabiImeChannel* ime_channel;
 } Session;
 typedef struct { rdpContext base; Session* session; } Context;
 
 static Session* session_of(rdpContext* context) { return ((Context*)context)->session; }
 CalabiGraphics* calabi_gfx_from_context(rdpContext* context) { return &session_of(context)->graphics; }
+static BOOL paint_present(rdpContext* context);
 static BOOL paint_end(rdpContext* context);
+
+static pthread_once_t s_jni_key_once = PTHREAD_ONCE_INIT;
+static pthread_key_t s_jni_detach_key;
+static void jni_thread_detach(void* value) {
+    JavaVM* vm = (JavaVM*)value;
+    if (vm) (*vm)->DetachCurrentThread(vm);
+}
+static void jni_key_init(void) {
+    pthread_key_create(&s_jni_detach_key, jni_thread_detach);
+}
+static JNIEnv* thread_jni_env(JavaVM* vm) {
+    if (!vm) return NULL;
+    JNIEnv* env = NULL;
+    const jint rc = (*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6);
+    if (rc == JNI_OK) return env;
+    if (rc != JNI_EDETACHED) return NULL;
+    pthread_once(&s_jni_key_once, jni_key_init);
+    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK || !env) return NULL;
+    pthread_setspecific(s_jni_detach_key, vm);
+    return env;
+}
 static UINT32 clamp_desktop_scale(int scale) {
     if (scale < 100) return 100;
     if (scale > 500) return 500;
@@ -110,6 +139,21 @@ static void touch_notify(Session* s, BOOL ready) {
     (*s->worker_env)->CallVoidMethod(s->worker_env, s->callback, s->touch_cb, ready ? JNI_TRUE : JNI_FALSE);
     if ((*s->worker_env)->ExceptionCheck(s->worker_env)) { (*s->worker_env)->ExceptionClear(s->worker_env); atomic_store(&s->stopped, TRUE); }
 }
+static void ime_focus_notify(void* user, BOOL editing, int flags, int tap_ack, uint32_t seq,
+                             int caret_x, int caret_y,
+                             int left, int top, int right, int bottom) {
+    Session* s = (Session*)user;
+    if (!s || atomic_load(&s->stopped) || !s->ime_cb) return;
+    JNIEnv* env = thread_jni_env(s->vm);
+    if (!env) return;
+    (*env)->CallVoidMethod(env, s->callback, s->ime_cb,
+                           editing ? JNI_TRUE : JNI_FALSE,
+                           (jint)flags, (jint)tap_ack, (jint)seq,
+                           (jint)caret_x, (jint)caret_y,
+                           (jint)left, (jint)top, (jint)right, (jint)bottom);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); }
+}
+
 static void graphics_notify(rdpContext* context, int mode) {
     Session* s = session_of(context);
     __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "graphics_mode=%d", mode);
@@ -199,6 +243,8 @@ static BOOL load_channels(freerdp* instance) {
     if (!load_static(ctx, CLIPRDR_SVC_CHANNEL_NAME, NULL)) return FALSE;
     if (s->copy_key[0] && copy_binding_load(instance, (UINT16)s->port, s->copy_key) != CHANNEL_RC_OK)
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "File copy binding channel unavailable");
+    if (calabi_ime_load(instance, ime_focus_notify, s, &s->ime_channel, &s->lock) != CHANNEL_RC_OK)
+        __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "IME focus channel unavailable");
     if (!calabi_rdp_load_audio(ctx, load_static)) {
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "Audio playback channel unavailable");
         if (!freerdp_settings_set_bool(ctx->settings, FreeRDP_AudioPlayback, FALSE)) return FALSE;
@@ -286,6 +332,7 @@ static int mesh_connect(rdpContext* context, rdpSettings* settings, const char* 
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return -1;
     int yes = 1, idle = 5, interval = 3, retries = 3, ack = 12000;
+    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
     (void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &yes, sizeof(yes));
     (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
     (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
@@ -339,47 +386,82 @@ static BOOL paint_begin(rdpContext* context) {
     return TRUE;
 }
 
-static BOOL paint_end(rdpContext* context) {
+static inline void copy_bgrx_to_rgba_row(BYTE* dst, const BYTE* src, int width) {
+    int x = 0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+    const uint8x16_t alpha = vdupq_n_u8(0xFF);
+    for (; x + 16 <= width; x += 16) {
+        uint8x16x4_t px = vld4q_u8(src + (size_t)x * 4);
+        uint8x16_t tmp = px.val[0];
+        px.val[0] = px.val[2];
+        px.val[2] = tmp;
+        px.val[3] = alpha;
+        vst4q_u8(dst + (size_t)x * 4, px);
+    }
+#endif
+    for (; x < width; x++) {
+        const BYTE* s = src + (size_t)x * 4;
+        BYTE* d = dst + (size_t)x * 4;
+        d[0] = s[2];
+        d[1] = s[1];
+        d[2] = s[0];
+        d[3] = 0xFF;
+    }
+}
+
+static BOOL paint_present(rdpContext* context) {
     Session* s = session_of(context);
-    if (s->graphics.channel && !s->graphics.committing) return TRUE;
     if (!atomic_load(&s->foreground) && !(s->awaiting_frame && atomic_load(&s->network_ready))) return TRUE;
     rdpGdi* g = context->gdi;
     if (!g || !g->primary_buffer || g->width <= 0 || g->height <= 0 ||
         g->width > 3840 || g->height > 3840 ||
         (uint64_t)g->width * g->height > MAX_PIXELS || atomic_load(&s->stopped)) return FALSE;
-    if (!s->graphics.committing && g->primary && g->primary->hdc && g->primary->hdc->hwnd && g->primary->hdc->hwnd->invalid->null) return TRUE;
     size_t bytes = (size_t)g->width * g->height * 4;
+    if (bytes != s->slot_write.bytes) {
+        BYTE* next = realloc(s->slot_write.data, bytes);
+        if (!next) return FALSE;
+        s->slot_write.data = next;
+        s->slot_write.bytes = bytes;
+    }
+    const size_t row_bytes = (size_t)g->width * 4;
+    if ((size_t)g->stride == row_bytes) {
+        copy_bgrx_to_rgba_row(s->slot_write.data, g->primary_buffer, g->width * g->height);
+    } else {
+        for (int row = 0; row < g->height; row++)
+            copy_bgrx_to_rgba_row(s->slot_write.data + (size_t)row * row_bytes, g->primary_buffer + (size_t)row * g->stride, g->width);
+    }
+    s->slot_write.width = g->width;
+    s->slot_write.height = g->height;
     pthread_mutex_lock(&s->lock);
-    const BOOL resized = bytes != s->frame_bytes || s->width != g->width || s->height != g->height;
-    if (bytes != s->frame_bytes) {
-        BYTE* next = realloc(s->frame, bytes);
-        if (!next) { pthread_mutex_unlock(&s->lock); return FALSE; }
-        s->frame = next;
-        s->frame_bytes = bytes;
-    }
-    int left = 0, top = 0, right = g->width, bottom = g->height;
-    if (!s->graphics.committing && !resized && s->frames && !(s->awaiting_frame && !s->ready_at) && g->primary && g->primary->hdc && g->primary->hdc->hwnd) {
-        const HGDI_RGN r = g->primary->hdc->hwnd->invalid;
-        if (r && !r->null && r->x >= 0 && r->y >= 0 && r->w > 0 && r->h > 0 &&
-            r->x <= g->width && r->y <= g->height && r->w <= g->width - r->x && r->h <= g->height - r->y) {
-            left = r->x; top = r->y; right = left + r->w; bottom = top + r->h;
-        }
-    }
-    for (int row = top; row < bottom; row++) memcpy(s->frame + ((size_t)row * g->width + left) * 4,
-        g->primary_buffer + (size_t)row * g->stride + left * 4, (size_t)(right - left) * 4);
-    s->copied_bytes += (uint64_t)(right - left) * (bottom - top) * 4;
-    s->width = g->width; s->height = g->height; s->frames++;
+    s->frames++;
+    s->slot_write.seq = s->frames;
+    FrameSlot tmp = s->slot_ready;
+    s->slot_ready = s->slot_write;
+    s->slot_write = tmp;
+    s->copied_bytes += (uint64_t)bytes;
+    s->width = g->width; s->height = g->height;
     if (s->awaiting_frame && !s->ready_at) s->ready_at = GetTickCount64() + (s->repairing_connection ? 3000 : 500);
     const uint64_t count = s->frames;
     pthread_mutex_unlock(&s->lock);
     if (count == 1) __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "first_frame_ms=%llu size=%dx%d", (unsigned long long)(GetTickCount64() - s->begun), g->width, g->height);
-    (*s->worker_env)->CallVoidMethod(s->worker_env, s->callback, s->frame_cb, g->width, g->height);
-    if ((*s->worker_env)->ExceptionCheck(s->worker_env)) { (*s->worker_env)->ExceptionClear(s->worker_env); return FALSE; }
+    JNIEnv* env = thread_jni_env(s->vm);
+    if (!env) return FALSE;
+    (*env)->CallVoidMethod(env, s->callback, s->frame_cb, g->width, g->height);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); return FALSE; }
     return TRUE;
+}
+
+static BOOL paint_end(rdpContext* context) {
+    Session* s = session_of(context);
+    if (s->graphics.channel) return TRUE;
+    rdpGdi* g = context->gdi;
+    if (g && g->primary && g->primary->hdc && g->primary->hdc->hwnd && g->primary->hdc->hwnd->invalid->null) return TRUE;
+    return paint_present(context);
 }
 
 static BOOL desktop_resize(rdpContext* context) {
     Session* s = session_of(context);
+    if (!calabi_gfx_drain(&s->graphics)) return FALSE;
     UINT32 width = freerdp_settings_get_uint32(context->settings, FreeRDP_DesktopWidth);
     UINT32 height = freerdp_settings_get_uint32(context->settings, FreeRDP_DesktopHeight);
     if (!width || !height || width > 3840 || height > 3840 || (uint64_t)width * height > MAX_PIXELS) {
@@ -390,7 +472,7 @@ static BOOL desktop_resize(rdpContext* context) {
 static BOOL connected(freerdp* instance) {
     Session* s = session_of(instance->context);
     if (instance->context->gdi) gdi_free(instance);
-    if (!s->certificate_verified || !gdi_init(instance, PIXEL_FORMAT_RGBX32)) return FALSE;
+    if (!s->certificate_verified || !gdi_init(instance, PIXEL_FORMAT_BGRX32)) return FALSE;
     atomic_store(&s->release_pending, TRUE);
     s->awaiting_frame = TRUE; s->ready_at = 0;
     s->connected_at = GetTickCount64();
@@ -592,6 +674,7 @@ static BOOL rebuild_classic(Session* s) {
 static void* worker(void* value) {
     Session* s = value;
     if ((*s->vm)->AttachCurrentThread(s->vm, &s->worker_env, NULL) != JNI_OK) return NULL;
+    (void)setpriority(PRIO_PROCESS, 0, -4);
     pthread_mutex_lock(&s->lock);
     s->begun = GetTickCount64();
     pthread_mutex_unlock(&s->lock);
@@ -706,12 +789,14 @@ static char* string_copy(JNIEnv* env, jstring value) {
     return copy;
 }
 
-JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_initialize(JNIEnv* env, jobject self, jstring directory, jstring decoder) {
+JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_initialize(JNIEnv* env, jobject self, jstring directory, jstring decoder, jboolean lowLatency) {
     (void)self;
     char* home = string_copy(env, directory);
     BOOL ok = home && home[0] == '/' && setenv("HOME", home, 1) == 0;
     char* codec = string_copy(env, decoder);
-    ok = ok && codec && strlen(codec) < 256 && setenv("CALABI_RDP_ANDROID_AVC_DECODER", codec, 1) == 0;
+    ok = ok && codec && strlen(codec) < 256 && setenv("CALABI_RDP_ANDROID_AVC_DECODER", codec, 1) == 0 &&
+        setenv("CALABI_RDP_ANDROID_AVC_LOW_LATENCY", lowLatency ? "1" : "0", 1) == 0;
+    if (ok) __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "avc_init decoder=%s std_low_latency=%d", codec[0] ? codec : "(none)", lowLatency ? 1 : 0);
     free(codec);
     if (ok) (void)freerdp_register_addin_provider(freerdp_channels_load_static_addin_entry, 0);
     free(home);
@@ -731,8 +816,9 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
     atomic_init(&s->received_bytes, 0);
     s->output_visible = TRUE;
     pthread_mutex_init(&s->lock, NULL);
+    pthread_mutex_init(&s->blit_lock, NULL);
     calabi_clip_init(&s->clipboard);
-    s->graphics.present = paint_end; s->graphics.notify = graphics_notify;
+    s->graphics.present = paint_present; s->graphics.notify = graphics_notify;
     (*env)->GetJavaVM(env, &s->vm);
     s->callback = (*env)->NewGlobalRef(env, callback);
     jclass cls = (*env)->GetObjectClass(env, callback);
@@ -743,6 +829,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
     s->recovery_cb = (*env)->GetMethodID(env, cls, "recoveryAuthorization", "()I");
     s->graphics_cb = (*env)->GetMethodID(env, cls, "onNativeGraphics", "(I)V");
     s->touch_cb = (*env)->GetMethodID(env, cls, "onNativeTouch", "(Z)V");
+    s->ime_cb = (*env)->GetMethodID(env, cls, "onNativeImeFocus", "(ZIIIIIIIII)V");
     (*env)->DeleteLocalRef(env, cls);
     char *h = string_copy(env, host), *l = string_copy(env, local), *p = string_copy(env, pin);
     char *u = string_copy(env, user), *d = string_copy(env, domain), *pw = string_copy(env, password);
@@ -796,7 +883,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
         __android_log_print(ANDROID_LOG_ERROR, "CalabiRdp", "native_init_failed stage=%d", stage);
         if (s->rdp) { if (s->rdp->context) freerdp_context_free(s->rdp); freerdp_free(s->rdp); }
         calabi_clip_free(&s->clipboard);
-        (*env)->DeleteGlobalRef(env, s->callback); pthread_mutex_destroy(&s->lock); free(s); return 0;
+        (*env)->DeleteGlobalRef(env, s->callback); pthread_mutex_destroy(&s->lock); pthread_mutex_destroy(&s->blit_lock); free(s); return 0;
     }
     return (jlong)(uintptr_t)s;
 }
@@ -922,6 +1009,13 @@ JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_network(JNIEnv* env, jo
     if (changed) atomic_store(&s->repair_requested, TRUE);
 }
 
+JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_imeTap(JNIEnv* env, jobject self, jlong handle, jint tapId, jint normX, jint normY) {
+    (void)env; (void)self; Session* s = (Session*)(uintptr_t)handle;
+    if (!s || atomic_load(&s->stopped)) return JNI_FALSE;
+    return calabi_ime_send_tap(&s->ime_channel, &s->lock, (uint16_t)(tapId & 0xFFFF),
+                               (uint16_t)(normX & 0xFFFF), (uint16_t)(normY & 0xFFFF)) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_destroy(JNIEnv* env, jobject self, jlong handle) {
     (void)self; Session* s = (Session*)(uintptr_t)handle;
     if (!s) return;
@@ -935,7 +1029,8 @@ JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_destroy(JNIEnv* env, jo
     calabi_clip_free(&s->clipboard);
     freerdp_settings_free(s->initial_settings);
     (*env)->DeleteGlobalRef(env, s->callback);
-    free(s->frame); pthread_mutex_destroy(&s->lock); SecureZeroMemory(s->copy_key, sizeof(s->copy_key)); free(s);
+    free(s->slot_write.data); free(s->slot_ready.data); free(s->slot_read.data);
+    pthread_mutex_destroy(&s->lock); pthread_mutex_destroy(&s->blit_lock); SecureZeroMemory(s->copy_key, sizeof(s->copy_key)); free(s);
 }
 
 JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_clipboard(JNIEnv* env, jobject self,
@@ -1005,15 +1100,36 @@ JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_blit(JNIEnv* env, j
     if (!s || atomic_load(&s->stopped)) return JNI_FALSE;
     AndroidBitmapInfo info;
     if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
+    pthread_mutex_lock(&s->blit_lock);
     pthread_mutex_lock(&s->lock);
-    BOOL ok = s->frame && info.width == (UINT32)s->width && info.height == (UINT32)s->height;
+    if (s->slot_ready.data && s->slot_ready.seq > s->slot_read.seq) {
+        FrameSlot tmp = s->slot_read;
+        s->slot_read = s->slot_ready;
+        s->slot_ready = tmp;
+    }
+    const BYTE* src = s->slot_read.data;
+    const int w = s->slot_read.width;
+    const int h = s->slot_read.height;
+    const uint64_t seq = s->slot_read.seq;
+    pthread_mutex_unlock(&s->lock);
+    BOOL ok = src && info.width == (UINT32)w && info.height == (UINT32)h;
     void* pixels = NULL;
     if (ok && AndroidBitmap_lockPixels(env, bitmap, &pixels) == ANDROID_BITMAP_RESULT_SUCCESS) {
-        for (int row = 0; row < s->height; row++) memcpy((BYTE*)pixels + row * info.stride, s->frame + (size_t)row * s->width * 4, (size_t)s->width * 4);
+        const size_t row_bytes = (size_t)w * 4;
+        if (info.stride == row_bytes) {
+            memcpy(pixels, src, row_bytes * (size_t)h);
+        } else {
+            for (int row = 0; row < h; row++)
+                memcpy((BYTE*)pixels + (size_t)row * info.stride, src + (size_t)row * row_bytes, row_bytes);
+        }
         AndroidBitmap_unlockPixels(env, bitmap);
-        if (s->rendered != s->frames) s->presented_frames++;
-        s->rendered = s->frames;
+        pthread_mutex_lock(&s->lock);
+        if (s->rendered != seq) {
+            s->presented_frames++;
+            s->rendered = seq;
+        }
+        pthread_mutex_unlock(&s->lock);
     } else ok = FALSE;
-    pthread_mutex_unlock(&s->lock);
+    pthread_mutex_unlock(&s->blit_lock);
     return ok;
 }

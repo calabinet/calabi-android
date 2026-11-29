@@ -59,6 +59,21 @@ class RdpUxLogicTest {
         assertEquals(1.0f, RdpViewportMath.imeTargetZoom(1.0f, 1.0f, 1.0f, originalSize = true), 0.001f)
     }
 
+    @Test fun imeTargetZoomShrinksBackSmoothlyAsKeyboardCloses() {
+        // As the keyboard animates down (height: 420 -> 700 -> 1000 -> 1080), anchoring against preImeZoom=1.0
+        // keeps pixelScale constant at 1.0 instead of inflating with the previous 2.57x IME zoom.
+        for (h in listOf(420, 700, 1000, 1080)) {
+            val fit = h / 1080f
+            val zoom = RdpViewportMath.imeTargetZoom(
+                previousPixelScale = 1.0f,
+                currentFit = fit,
+                currentZoom = 1.0f,
+                originalSize = false,
+            )
+            assertEquals("height=$h should keep pixelScale=1.0", 1.0f, fit * zoom, 0.01f)
+        }
+    }
+
     @Test fun focusPanKeepsTargetAtDesiredAnchorWithinBounds() {
         // Remote height 1080 at scale 1.0 inside 420px IME-shrunk view -> maxPan = (1080 - 420)/2 = 330.
         val panNearBottom = RdpViewportMath.focusPan(

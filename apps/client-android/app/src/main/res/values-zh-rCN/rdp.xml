@@ -16,6 +16,8 @@
     <string name="rdp_disconnect">断开</string>
     <string name="rdp_connecting">正在连接…</string>
     <string name="rdp_keyboard">键盘</string>
+    <string name="rdp_auto_keyboard">输入框自动弹出键盘</string>
+    <string name="rdp_auto_keyboard_hint">光标进入输入状态时自动弹出，外接物理键盘时自动暂停</string>
     <string name="rdp_trackpad">触控板</string>
     <string name="rdp_direct_touch">直接触控</string>
     <string name="rdp_drag">拖动</string>

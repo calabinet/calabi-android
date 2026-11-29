@@ -30,6 +30,7 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
     private var bitmap: Bitmap? = null
     private var rejectedFrameSize = 0L
     private var renderedFrame = false
+    private var frameDirty = true
     internal val viewport = RdpViewport()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val edit = SpannableStringBuilder()
@@ -38,6 +39,8 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
     var onRightClickConsumed: (() -> Unit)? = null
     var onDragConsumed: (() -> Unit)? = null
     var onModifiersChanged: ((Int) -> Unit)? = null
+    var onHardwareKeyboardChanged: ((Boolean) -> Unit)? = null
+    var onPrimaryTap: ((Float, Float) -> Unit)? = null
     var modifiers: Int
         get() = keyboard.latch
         set(value) {
@@ -46,9 +49,12 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
         }
     private val inputManager = context.getSystemService(Context.INPUT_SERVICE) as android.hardware.input.InputManager
     private val inputListener = object : android.hardware.input.InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(id: Int) = Unit
-        override fun onInputDeviceChanged(id: Int) = Unit
-        override fun onInputDeviceRemoved(id: Int) { suspendInput() }
+        override fun onInputDeviceAdded(id: Int) { onHardwareKeyboardChanged?.invoke(RdpHardwareKeyboard.isConnected(context)) }
+        override fun onInputDeviceChanged(id: Int) { onHardwareKeyboardChanged?.invoke(RdpHardwareKeyboard.isConnected(context)) }
+        override fun onInputDeviceRemoved(id: Int) {
+            suspendInput()
+            onHardwareKeyboardChanged?.invoke(RdpHardwareKeyboard.isConnected(context))
+        }
     }
 
     private var flingRunning = false
@@ -73,10 +79,13 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
     }
 
     private var imeVisible = false
+    private var imeFocusState = RdpImeFocus()
+    private var lastPrimaryTapAt = 0L
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         inputManager.registerInputDeviceListener(inputListener, android.os.Handler(android.os.Looper.getMainLooper()))
+        onHardwareKeyboardChanged?.invoke(RdpHardwareKeyboard.isConnected(context))
     }
     override fun onDetachedFromWindow() {
         removeCallbacks(flingTick)
@@ -112,6 +121,10 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
                 lastFlingAt = SystemClock.uptimeMillis()
                 postOnAnimation(flingTick)
             }
+        },
+        onPrimaryTap = { rx, ry ->
+            lastPrimaryTapAt = SystemClock.uptimeMillis()
+            onPrimaryTap?.invoke(rx, ry)
         },
     )
     var trackpadMode: Boolean
@@ -161,12 +174,46 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
     private val cursorHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * resources.displayMetrics.density }
     private val cursor = Path()
 
+    private fun resolveImeTarget(): Pair<Float, Float> {
+        val recentTap = lastPrimaryTapAt != 0L && (SystemClock.uptimeMillis() - lastPrimaryTapAt) <= 850L
+        return imeFocusState.resolveTarget(
+            viewport.remoteWidth,
+            viewport.remoteHeight,
+            gestures.cursorX,
+            gestures.cursorY,
+            preferCursor = recentTap,
+        )
+    }
+
+    fun updateImeFocus(focus: RdpImeFocus) {
+        val prev = imeFocusState
+        val seqChanged = focus.seq != prev.seq
+        val geomChanged = focus.caretXNorm != prev.caretXNorm || focus.caretYNorm != prev.caretYNorm ||
+            focus.leftNorm != prev.leftNorm || focus.topNorm != prev.topNorm ||
+            focus.rightNorm != prev.rightNorm || focus.bottomNorm != prev.bottomNorm ||
+            focus.flags != prev.flags
+        if (seqChanged) lastPrimaryTapAt = 0L
+        imeFocusState = focus
+        if (imeVisible && focus.editing && bitmap != null && gestures.prepareCursor()) {
+            val (tx, ty) = resolveImeTarget()
+            if (seqChanged) {
+                viewport.beginImeFocus(tx, ty)
+                postInvalidateOnAnimation()
+                onZoomChanged?.invoke(viewport.zoom)
+            } else if (geomChanged) {
+                viewport.reveal(tx, ty, 36f * resources.displayMetrics.density)
+                postInvalidateOnAnimation()
+            }
+        }
+    }
+
     fun setImeVisible(visible: Boolean) {
         if (imeVisible == visible) return
         imeVisible = visible
         if (visible) {
             if (bitmap != null && gestures.prepareCursor()) {
-                viewport.beginImeFocus(gestures.cursorX, gestures.cursorY)
+                val (tx, ty) = resolveImeTarget()
+                viewport.beginImeFocus(tx, ty)
                 postInvalidateOnAnimation()
                 onZoomChanged?.invoke(viewport.zoom)
             }
@@ -194,7 +241,8 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
         bitmap?.let {
             viewport.configure(w, h, it.width, it.height)
             if (imeVisible && gestures.prepareCursor()) {
-                viewport.beginImeFocus(gestures.cursorX, gestures.cursorY)
+                val (tx, ty) = resolveImeTarget()
+                viewport.beginImeFocus(tx, ty)
                 onZoomChanged?.invoke(viewport.zoom)
             } else if (!imeVisible && viewport.imeFocused) {
                 viewport.endImeFocus()
@@ -248,9 +296,11 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
             }
             if (bitmap == null) return
             renderedFrame = false
+            frameDirty = true
             viewport.configure(this.width, this.height, width, height)
             onZoomChanged?.invoke(viewport.zoom)
         }
+        frameDirty = true
         postInvalidateOnAnimation()
     }
 
@@ -258,7 +308,12 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
         super.onDraw(canvas)
         if (!interactive) return
         val image = bitmap ?: return
-        if (session.blit(image)) renderedFrame = true
+        if (frameDirty || !renderedFrame) {
+            if (session.blit(image)) {
+                renderedFrame = true
+                frameDirty = false
+            }
+        }
         canvas.drawBitmap(image, null, viewport.bounds, paint)
         val density = resources.displayMetrics.density
         if (gestures.trackpad && gestures.prepareCursor()) {

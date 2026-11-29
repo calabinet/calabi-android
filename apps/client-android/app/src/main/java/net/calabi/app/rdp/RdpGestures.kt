@@ -38,6 +38,7 @@ internal class RdpGestures(
     private val cancelLongPress: (Runnable) -> Unit = {},
     private val onTapFeedback: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
     private val onFlingChanged: (Boolean) -> Unit = {},
+    private val onPrimaryTap: (Float, Float) -> Unit = { _, _ -> },
 ) {
     companion object {
         const val LONG_PRESS_MS = 450L
@@ -379,10 +380,12 @@ internal class RdpGestures(
                         rdpeiRemoteY = point.y.toInt()
                         placeCursor(point.x, point.y)
                     }
+                    val wasMoved = moved
                     val id = rdpeiPointerId
                     rdpeiActive = false
                     rdpeiPointerId = -1
                     if (id >= 0) touchOut(TOUCH_END, id, rdpeiRemoteX, rdpeiRemoteY)
+                    if (!wasMoved && point != null) onPrimaryTap(point.x, point.y)
                     cancel(false)
                     return true
                 }
@@ -394,6 +397,7 @@ internal class RdpGestures(
                         val wasRight = rightClick
                         click(rightClick, event.x, event.y)
                         if (!trackpad) onTapFeedback(event.x, event.y, wasRight)
+                        if (tap && !wasRight) onPrimaryTap(cursorX, cursorY)
                     }
                 }
                 val keepFling = flingActive

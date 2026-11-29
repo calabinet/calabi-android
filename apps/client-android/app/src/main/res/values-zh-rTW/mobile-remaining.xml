@@ -102,6 +102,8 @@
     <string name="rdp_disconnect">中斷連線</string>
     <string name="rdp_connecting">正在連線…</string>
     <string name="rdp_keyboard">鍵盤</string>
+    <string name="rdp_auto_keyboard">輸入框自動彈出鍵盤</string>
+    <string name="rdp_auto_keyboard_hint">游標進入輸入狀態時自動彈出，外接實體鍵盤時自動暫停</string>
     <string name="rdp_trackpad">觸控板</string>
     <string name="rdp_direct_touch">直接觸控</string>
     <string name="rdp_drag">拖動</string>

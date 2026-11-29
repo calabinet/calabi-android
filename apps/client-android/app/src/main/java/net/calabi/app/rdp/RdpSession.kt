@@ -56,6 +56,26 @@ internal class RdpSession(
     private val mutableTouchReady = MutableStateFlow(false)
     val touchReady = mutableTouchReady.asStateFlow()
     @Keep fun onNativeTouch(ready: Boolean) { main.post { if (!closed) mutableTouchReady.value = ready } }
+    private val mutableImeFocus = MutableStateFlow(RdpImeFocus())
+    val imeFocus = mutableImeFocus.asStateFlow()
+    @Keep fun onNativeImeFocus(
+        editing: Boolean,
+        flags: Int,
+        tapAck: Int,
+        seq: Int,
+        caretX: Int,
+        caretY: Int,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ) {
+        main.post {
+            if (!closed) {
+                mutableImeFocus.value = RdpImeFocus(editing, flags, tapAck, seq, caretX, caretY, left, top, right, bottom)
+            }
+        }
+    }
     private val expire = Runnable { if (!foreground && !closed) close(4) }
     private val mutableState = MutableStateFlow(0 to "")
     val state = mutableState.asStateFlow()
@@ -67,6 +87,7 @@ internal class RdpSession(
     val clipboardResult = mutableClipboard.asStateFlow()
     @Volatile private var frameWidth = 0
     @Volatile private var frameHeight = 0
+    @Volatile private var lastFramePostedAt = 0L
     private val framePending = AtomicBoolean()
     private val inputRepairPending = AtomicBoolean()
     val port: Int get() = prepared.optInt("port", 3389)
@@ -139,6 +160,7 @@ internal class RdpSession(
         inputs.setEnabled(false)
         synchronized(lock) { if (handle != 0L) RdpNative.foreground(handle, false) }
         view?.suspendInput(); view?.interactive = false
+        mutableImeFocus.value = RdpImeFocus()
         cancelClipboard()
     }
 
@@ -246,10 +268,16 @@ internal class RdpSession(
     @Keep fun onNativeFrame(width: Int, height: Int) {
         if (closed) return
         frameWidth = width; frameHeight = height
-        if (framePending.compareAndSet(false, true)) main.postDelayed({
-            framePending.set(false)
-            if (!closed && mutableInteractive.value) view?.frame(frameWidth, frameHeight)
-        }, quality.frameMs)
+        if (framePending.compareAndSet(false, true)) {
+            val now = SystemClock.uptimeMillis()
+            val delayMs = (quality.frameMs - (now - lastFramePostedAt)).coerceAtLeast(0L)
+            val task = Runnable {
+                lastFramePostedAt = SystemClock.uptimeMillis()
+                framePending.set(false)
+                if (!closed && mutableInteractive.value) view?.frame(frameWidth, frameHeight)
+            }
+            if (delayMs == 0L) main.post(task) else main.postDelayed(task, delayMs)
+        }
     }
 
     fun blit(bitmap: Bitmap): Boolean = synchronized(lock) { handle != 0L && !closed && RdpNative.blit(handle, bitmap) }
@@ -274,6 +302,14 @@ internal class RdpSession(
 
     fun mouse(flags: Int, x: Int, y: Int) { inputs.mouse(flags, x, y) }
     fun touch(action: Int, pointerId: Int, x: Int, y: Int) { inputs.touch(action, pointerId, x, y) }
+    fun imeTap(tapId: Int, normX: Int, normY: Int) {
+        if (closed || tapId == 0) return
+        worker.execute {
+            synchronized(lock) {
+                if (handle != 0L && !closed) RdpNative.imeTap(handle, tapId, normX, normY)
+            }
+        }
+    }
     fun key(scan: Int, down: Boolean) { inputs.key(scan, down) }
     fun press(scan: Int) { inputs.press(scan) }
     fun shortcut(modifiers: IntArray, scan: Int) { inputs.chord(modifiers, scan) }
@@ -310,6 +346,7 @@ internal class RdpSession(
         networks?.close(); networks = null
         mutableInteractive.value = false
         mutableTouchReady.value = false
+        mutableImeFocus.value = RdpImeFocus()
         mutableState.value = code to message
         clipboardRequest = 0; clipboardAvailable.value = false; mutableClipboard.value = RdpClipboardResult()
         main.post { view?.release(); view = null }

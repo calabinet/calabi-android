@@ -16,6 +16,8 @@
     <string name="rdp_disconnect">Disconnect</string>
     <string name="rdp_connecting">Connecting…</string>
     <string name="rdp_keyboard">Keyboard</string>
+    <string name="rdp_auto_keyboard">Auto-show keyboard</string>
+    <string name="rdp_auto_keyboard_hint">Open automatically in text fields; disabled when a physical keyboard is connected</string>
     <string name="rdp_trackpad">Trackpad</string>
     <string name="rdp_direct_touch">Direct touch</string>
     <string name="rdp_drag">Drag</string>
