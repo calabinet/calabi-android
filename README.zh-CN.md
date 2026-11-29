@@ -21,6 +21,12 @@
 
 Calabi for Android 让手机作为一台设备加入你的私有 WireGuard 组网——既可通过扫描二维码或打开 `calabi://join` 邀请链接加入自建 `calabi-coord` 服务器（不依赖 Google Play 服务），也可登录 [calabi.net](https://calabi.net) 组织。
 
+<p align="center">
+  <img src="apps/client-android/docs/images/android-showcase.png" width="760" alt="Calabi for Android 界面一览：WireGuard 组网设备、原生移动端 RDP 与组网文件传送">
+  <br>
+  <sub>WireGuard 组网设备列表、原生移动端 RDP 与组网文件传送界面，图中使用示例设备名称与地址。</sub>
+</p>
+
 - **包名**：`net.calabi.app`
 - **系统要求**：Android 8.0+（API 26+），仅支持 64 位 `arm64-v8a`
 - **独立版本与核心锁定**：Android 版本记录在 `apps/client-android/VERSION`，共享 Go 核心通过 `apps/client-android/core-source.json` 锁定到 [calabinet/calabi](https://github.com/calabinet/calabi) 的完整公开提交

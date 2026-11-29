@@ -21,6 +21,12 @@
 
 Calabi for Android joins your phone to a private WireGuard mesh as a device — either on your own self-hosted `calabi-coord` server (via QR code or `calabi://join` invite link, with no Google Play services required) or on [calabi.net](https://calabi.net).
 
+<p align="center">
+  <img src="apps/client-android/docs/images/android-showcase.png" width="760" alt="Calabi for Android screens: WireGuard mesh devices, native mobile RDP, and mesh file transfers">
+  <br>
+  <sub>WireGuard mesh devices, native mobile RDP, and mesh file transfers, rendered with example device names and addresses.</sub>
+</p>
+
 - **Package name**: `net.calabi.app`
 - **Requirements**: Android 8.0+ (API 26+), 64-bit `arm64-v8a` only
 - **Independent versioning**: the app version lives in `apps/client-android/VERSION`, while `apps/client-android/core-source.json` pins the shared Go core from [calabinet/calabi](https://github.com/calabinet/calabi) to a complete public commit
