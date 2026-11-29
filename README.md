@@ -1,16 +1,57 @@
-# Calabi for Android
+<p align="center">
+  <img src="https://raw.githubusercontent.com/calabinet/calabi/main/docs/images/logo.svg" width="110" height="110" alt="Calabi">
+</p>
 
-Native Android application for Calabi. Package name: `net.calabi.app`; Android 8.0+; arm64-v8a only (64-bit Android).
+<h1 align="center">Calabi for Android</h1>
 
-The application has its own version in `apps/client-android/VERSION`. The shared Go core is maintained in [calabinet/calabi](https://github.com/calabinet/calabi). Its version and complete public commit are pinned in `apps/client-android/core-source.json`.
+<p align="center">
+  <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B%20%C2%B7%20arm64--v8a-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-3da639?style=flat-square"></a>
+  <a href="https://github.com/calabinet/calabi-android/releases"><img alt="Release" src="https://img.shields.io/github/v/release/calabinet/calabi-android?style=flat-square&color=22d3ee&label=release"></a>
+</p>
+
+<p align="center"><b>Native Android client for Calabi private mesh, file transfers, and mobile RDP</b></p>
+
+<p align="center">
+  English | <a href="README.zh-CN.md">中文</a>
+</p>
+
+---
+
+Calabi for Android joins your phone to a private WireGuard mesh as a device — either on your own self-hosted `calabi-coord` server (via QR code or `calabi://join` invite link, with no Google Play services required) or on [calabi.net](https://calabi.net).
+
+- **Package name**: `net.calabi.app`
+- **Requirements**: Android 8.0+ (API 26+), 64-bit `arm64-v8a` only
+- **Independent versioning**: the app version lives in `apps/client-android/VERSION`, while `apps/client-android/core-source.json` pins the shared Go core from [calabinet/calabi](https://github.com/calabinet/calabi) to a complete public commit
+
+## What it includes
+
+- **Private WireGuard mesh** — connect directly to your own devices with stable `100.64.0.0/10` addresses, subnet routing, exit-device selection, and a Quick Settings tile.
+- **Self-hosted & calabi.net** — scan an invite QR code in-app (`zxing-android-embedded`), open a `calabi://join` link, or sign in to a calabi.net organization.
+- **Mesh file transfers** — send and receive files between online devices in your mesh.
+- **Native Windows RDP** — connect to your own Windows desktops over the mesh with portrait sign-in, landscape fullscreen workspace, trackpad/direct-touch controls, Chinese IME text input, and quality presets.
+- **10 UI languages** — English, Simplified and Traditional Chinese, German, Spanish, French, Italian, Japanese, Korean, and Portuguese.
+
+See [apps/client-android/README.md](apps/client-android/README.md) for detailed UI, remote desktop, i18n checks, and application architecture notes.
 
 ## Download
 
-Install the signed APK from [Android releases](https://github.com/calabinet/calabi-android/releases/latest). Checksums, certificate details and product provenance belong to that release, separately from the core CLI archives.
+Install the signed APK from **[GitHub Releases](https://github.com/calabinet/calabi-android/releases/latest)** or `download.calabi.net/android`. Checksums, certificate details, and build provenance belong to the Android release, separate from the core CLI archives. Official APKs are upgraded manually over the previous signed release to preserve credentials and device identity.
+
+## Calabi repositories
+
+<!-- &nbsp; prevents GitHub from wrapping short column values across lines. -->
+| Repository | What&nbsp;it&nbsp;provides |
+|---|---|
+| **[calabi](https://github.com/calabinet/calabi)** | Core CLI/daemon (`calabi`), edge node (`calabi-edge`), coordinator (`calabi-coord`), and local web console |
+| **[calabi-desktop](https://github.com/calabinet/calabi-desktop)** | Native Windows and macOS desktop app (tray, system service, RDP, SSH/SFTP, file transfers) |
+| **[calabi-android](https://github.com/calabinet/calabi-android)** | Native Android app (this repository) |
+| **[calabi-openwrt](https://github.com/calabinet/calabi-openwrt)** | OpenWrt packages and LuCI web interface (mesh, subnet routing, local services) |
 
 ## Build from a fresh checkout
 
-The provided Android build scripts run on Windows with PowerShell 7. Install Python 3.12+, Git, Go 1.26.3, JDK 17, Android SDK platform/build-tools 35, NDK 27.3.13750724 and Gradle 8.11.1. `apps/client-android/mobile-toolchain.json` is the source of truth for the pinned Go, NDK, Gradle and gomobile/gobind versions. The mobile script uses a temporary Go module so it does not change the core dependency graph.
+The provided Android build scripts run on Windows with PowerShell 7. Install Python 3.12+, Git, Go 1.26.3, JDK 17, Android SDK platform/build-tools 35, NDK `27.3.13750724`, Gradle `8.11.1`, CMake, Ninja, and Git for Windows (Bash, Perl, and `make`) on `PATH`. `apps/client-android/mobile-toolchain.json` is the source of truth for pinned Go, NDK, Gradle, and `gomobile`/`gobind` versions.
 
 ```powershell
 python scripts/products/product.py prepare android --destination ../calabi-android-build
@@ -25,46 +66,32 @@ pwsh -NoProfile -File scripts/mobile/build-rdp-android.ps1 -AndroidHome $env:AND
 pwsh -NoProfile -File scripts/dev/build.ps1 gradle -p apps/client-android assembleDebug
 ```
 
-The SDK path above is an example; install its pinned NDK and add Gradle, CMake, Ninja and Git for Windows (Bash, Perl and make) to PATH. The RDP script downloads hash-pinned FreeRDP/OpenSSL sources and packages their license notices. Without `-EdgeCa`, this builds a development mobile core, which cannot authenticate production calabi.net edges. To build for a deployment, pass its existing public CA with `-EdgeCa` (see the [application build guide](apps/client-android/README.md#build)).
+The RDP script downloads hash-pinned FreeRDP/OpenSSL sources and packages their license notices. Without `-EdgeCa`, this builds a development mobile core (fine for self-hosted coordinators, but it cannot authenticate production `calabi.net` edges); pass `-EdgeCa` for a production deployment (see [apps/client-android/README.md#build](apps/client-android/README.md#build)).
 
-The core source is fetched at the pinned commit. Build output contains the Android product version and the actual Go library version and commit. Development `--core-tree` overrides are explicitly marked and cannot produce release metadata.
+For maintainer signed release builds, provenance verification, and prepared source archives, see **[RELEASING.md](RELEASING.md)**.
 
-## Signed release
+## Contributing
 
-Use the existing official signing certificate for an upgrade of the official application. A different key cannot replace an installed official APK. Keep keystores and passwords outside Git. For your own distribution, use your own key and certificate fingerprint (`-CertSha256`); it cannot upgrade an installed official APK, and the official publish preview will reject a different signer.
+Issues and patches for the Android UI, networking service integration, and mobile RDP client belong here; shared Go core and mobile binding changes belong in [calabinet/calabi](https://github.com/calabinet/calabi).
 
-```powershell
-pwsh -NoProfile -File scripts/mobile/build-release-android.ps1 -EdgeCa "C:/certificates/edge-ca.crt" -Keystore "C:/release-keys/android-release.jks" -Gradle "C:/Gradle/gradle-8.11.1/bin/gradle.bat"
-python scripts/products/product.py manifest android
+Every commit requires a **DCO** sign-off ([DCO](DCO)):
+
+```bash
+git commit -s -m "your message"
 ```
 
-The release script prompts for the password without echoing it and verifies the pinned certificate fingerprint, application version, production CA in the arm64 library and API endpoint before staging. Artifacts and checksums live in `dist/release-android`. The version code remains `MAJOR*1000000 + MINOR*1000 + PATCH`; 3.0.0 is 3000000, higher than 2.7.0 (2070000).
+Report security vulnerabilities privately using the [Calabi security policy](https://github.com/calabinet/calabi/blob/main/SECURITY.md).
 
-Validate an upgrade over the previous signed release, preserving credentials, preferences and device identity, before publishing. Official APKs remain manually downloadable; this application currently has no automatic APK installer.
+## Acknowledgments
 
-## Source and licensing
+Calabi for Android is built on top of many open-source projects, including:
 
-See `LICENSE`, `NOTICE` and the application's third-party notices. The core is built from the pinned public source through gomobile and included in the APK. This repository does not maintain a separate copy of the core. Report vulnerabilities using the [Calabi security policy](https://github.com/calabinet/calabi/blob/main/SECURITY.md).
+- **[Jetpack Compose](https://developer.android.com/compose)** & **[Material 3](https://m3.material.io/)** (AndroidX) — native Android UI
+- **[Go Mobile (`gomobile`)](https://pkg.go.dev/golang.org/x/mobile)** — Go-to-Android AAR bindings for the shared core
+- **[FreeRDP](https://www.freerdp.com/)** & **[OpenSSL](https://www.openssl.org/)** — native mobile RDP remote desktop support and TLS cryptography
+- **[ZXing](https://github.com/zxing/zxing)** ([zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded)) — QR code invite scanning without Google Play services
+- **[Calabi Core](https://github.com/calabinet/calabi#acknowledgments)** — shared data plane built on WireGuard, yamux, and gRPC
 
+## License
 
-## Verify release provenance before publishing
-
-From the prepared public build, sign the product manifest with the established release key (kept outside Git), then preview the release:
-
-```powershell
-pwsh -NoProfile -File scripts/dev/build.ps1 go run ./scripts/updatekit sign-file --file dist/release-android/build-manifest.json --privkey "C:/release-keys/update-private.key" > dist/release-android/build-manifest.json.sig
-python scripts/products/publish-release.py android
-```
-
-The preview verifies the manifest signature, installer hashes, product version, fixed core and complete installer set. `--publish` additionally requires an existing public tag at the recorded product source commit. Release tags and publication are separate operations. Android APK updates are distributed manually; this release preview does not publish a desktop update descriptor.
-
-
-## Prepared source archive
-
-From the prepared build, create a source archive for another build machine:
-
-```sh
-python scripts/products/product.py archive android --destination ../calabi-android-source.zip --edge-ca "C:/certificates/edge-ca.crt"
-```
-
-The archive includes only recorded public source inputs, their provenance and the optional public CA. It works without a Git checkout and refuses development overrides, changed inputs or private keys. Use the selected Android product commit and its pinned core on the destination build machine. A source ZIP is not an APK or an application update.
+Open source under Apache-2.0; see [LICENSE](LICENSE), [NOTICE](NOTICE), and the application's bundled third-party notices.
