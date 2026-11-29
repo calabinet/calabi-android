@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import net.calabi.app.ApiResult
 import net.calabi.app.AppPrefs
+import net.calabi.app.BuildConfig
 import net.calabi.app.CalabiApp
 import net.calabi.app.CoreClient
 import net.calabi.app.UserErrors
@@ -25,6 +26,9 @@ data class Device(
     val rttMicros: Long,
     val ownerEmail: String = "",
     val remoteLoginKey: String? = null,
+    /** Live transport endpoint (e.g. "192.168.1.18:63291" or relay addr). */
+    val endpoint: String = "",
+    val relayRttMicros: Long = 0,
 )
 
 /** This phone's own connection (GET /v1/mesh). */
@@ -155,6 +159,11 @@ class AppModel(val actions: UiActionState) {
         private set
     var netCheckError by mutableStateOf<String?>(null)
         private set
+    /** Latest published Android app version from GET /v1/client-release?product=android. */
+    var latestAppVersion by mutableStateOf("")
+        private set
+
+    val hasAppUpdate: Boolean get() = isNewerVersion(BuildConfig.VERSION_NAME, latestAppVersion)
 
     val selfHosted: Boolean get() = mode == "self_hosted"
 
@@ -236,6 +245,18 @@ class AppModel(val actions: UiActionState) {
 
     suspend fun refreshOrgs() {
         if (!selfHosted) organizationList.refresh()
+    }
+
+    /** Best-effort check for a newer published Android version; silent on failure or self-hosted. */
+    suspend fun refreshAppRelease() {
+        if (selfHosted) {
+            latestAppVersion = ""
+            return
+        }
+        val r = CoreClient.call("GET", "/v1/client-release?product=android")
+        if (!r.ok) return
+        val latest = r.json().optString("latest").trim()
+        if (latest.isNotEmpty()) latestAppVersion = latest
     }
 
     /** The user saw the notice and is not reconnecting: stop showing it. */
@@ -400,10 +421,46 @@ private fun joinDevices(nodes: JSONArray?, connection: Connection?, remoteLoginK
         out += Device(
             name = n.optString("name"), os = n.optString("os"), overlay = overlay,
             online = n.optBoolean("online"), offersExit = offersExit,
-            path = peer?.optString("path"), rttMicros = peer?.optLong("rtt_micros") ?: 0,
+            path = peer?.optString("path")?.ifBlank { null },
+            rttMicros = peer?.optLong("rtt_micros") ?: 0,
             ownerEmail = n.optString("owner_email"),
             remoteLoginKey = remoteLoginKeys[overlay],
+            endpoint = peer?.optString("endpoint").orEmpty(),
+            relayRttMicros = peer?.optLong("relay_rtt_micros") ?: 0,
         )
     }
     return out.sortedWith(compareByDescending<Device> { it.online }.thenBy { it.name })
+}
+
+/**
+ * Returns true when [latest] represents a strictly newer semantic version than [current].
+ * Handles optional leading 'v', build metadata (+...), and prerelease tags (-...):
+ * a stable release beats a prerelease of the same numeric core (3.2.0 > 3.2.0-rc.1).
+ */
+internal fun isNewerVersion(current: String, latest: String): Boolean {
+    val cur = parseSemVer(current) ?: return false
+    val lat = parseSemVer(latest) ?: return false
+    val len = maxOf(cur.parts.size, lat.parts.size)
+    for (i in 0 until len) {
+        val c = cur.parts.getOrElse(i) { 0 }
+        val l = lat.parts.getOrElse(i) { 0 }
+        if (l != c) return l > c
+    }
+    // Same numeric core: stable beats prerelease; never prompt for a prerelease over stable.
+    return cur.prerelease.isNotEmpty() && lat.prerelease.isEmpty()
+}
+
+private data class ParsedSemVer(val parts: List<Int>, val prerelease: String)
+
+private fun parseSemVer(raw: String): ParsedSemVer? {
+    val trimmed = raw.trim().removePrefix("v").removePrefix("V")
+    if (trimmed.isEmpty()) return null
+    val noMeta = trimmed.substringBefore('+')
+    val dash = noMeta.indexOf('-')
+    val core = if (dash >= 0) noMeta.substring(0, dash) else noMeta
+    val pre = if (dash >= 0) noMeta.substring(dash + 1) else ""
+    val segs = core.split('.')
+    if (segs.isEmpty() || segs.size > 4) return null
+    val nums = segs.map { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return null }
+    return ParsedSemVer(nums, pre)
 }

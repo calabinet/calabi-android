@@ -47,4 +47,8 @@
     <string name="nat_matrix_nat3_note">Direct with NAT1–NAT3; may relay with NAT4</string>
     <string name="nat_matrix_nat4_punch">Limited</string>
     <string name="nat_matrix_nat4_note">Direct with NAT1/NAT2; NAT4 ↔ NAT4 uses relay</string>
+    <string name="device_path_label">Connection path</string>
+    <string name="device_endpoint_label">Connection address</string>
+    <string name="path_scope_lan">LAN</string>
+    <string name="path_scope_public">Public</string>
 </resources>

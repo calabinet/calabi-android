@@ -47,4 +47,8 @@
     <string name="nat_matrix_nat3_note">NAT1–NAT3 と直結可能；NAT4 とはリレーの場合あり</string>
     <string name="nat_matrix_nat4_punch">制限あり</string>
     <string name="nat_matrix_nat4_note">NAT1/NAT2 とは直結可能；NAT4 ↔ NAT4 はリレー</string>
+    <string name="device_path_label">接続経路</string>
+    <string name="device_endpoint_label">接続アドレス</string>
+    <string name="path_scope_lan">LAN</string>
+    <string name="path_scope_public">パブリック</string>
 </resources>

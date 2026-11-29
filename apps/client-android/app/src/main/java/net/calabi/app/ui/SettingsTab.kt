@@ -95,7 +95,17 @@ fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit,
                             RowDivider(start = 58.dp)
                             IconLinkRow(stringResource(R.string.settings_support), stringResource(R.string.settings_export_logs), R.drawable.ic_share) { page = SettingsPage.Support }
                             RowDivider(start = 58.dp)
-                            IconLinkRow(stringResource(R.string.mobile_settings_about), BuildConfig.VERSION_NAME, R.drawable.ic_info) { page = SettingsPage.About }
+                            val aboutHint = if (model.hasAppUpdate) {
+                                "${BuildConfig.VERSION_NAME} · ${stringResource(R.string.product_update_available, model.latestAppVersion)}"
+                            } else {
+                                BuildConfig.VERSION_NAME
+                            }
+                            IconLinkRow(
+                                stringResource(R.string.mobile_settings_about),
+                                aboutHint,
+                                R.drawable.ic_info,
+                                showBadge = model.hasAppUpdate,
+                            ) { page = SettingsPage.About }
                         }
                     }
                     SettingsPage.Account -> {
@@ -182,11 +192,35 @@ fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit,
                             }
                         })
                     }
-                    SettingsPage.About -> Group {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("${stringResource(R.string.product_android_version)}: ${BuildConfig.VERSION_NAME}", style = Styles.row)
-                            Text("${stringResource(R.string.product_core_version)}: ${coreInfo.optString("version", "—")}", style = Styles.mono)
-                            Text("${stringResource(R.string.product_core_commit)}: ${coreInfo.optString("commit", "—")}", style = Styles.hint)
+                    SettingsPage.About -> {
+                        Group {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("${stringResource(R.string.product_android_version)}: ${BuildConfig.VERSION_NAME}", style = Styles.row)
+                                Text("${stringResource(R.string.product_core_version)}: ${coreInfo.optString("version", "—")}", style = Styles.mono)
+                                Text("${stringResource(R.string.product_core_commit)}: ${coreInfo.optString("commit", "—")}", style = Styles.hint)
+                            }
+                            if (model.hasAppUpdate) {
+                                RowDivider()
+                                ActionRow(
+                                    stringResource(R.string.product_update_download),
+                                    onClick = {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://calabi.net/download")))
+                                    },
+                                    color = Palette.accent,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Dot(Palette.danger, 8.dp)
+                                        Text(
+                                            stringResource(R.string.product_update_available, model.latestAppVersion),
+                                            style = Styles.hint.copy(color = Palette.accent, fontWeight = FontWeight.SemiBold),
+                                        )
+                                        Glyph(R.drawable.ic_chevron_right, Palette.muted, 16.dp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

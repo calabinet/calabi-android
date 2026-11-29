@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="product_android_version">Version Android</string>
+    <string name="product_android_version">Version mobile</string>
     <string name="product_core_version">Version du cœur actif</string>
     <string name="product_core_commit">Commit du cœur</string>
+    <string name="product_update_available">Nouvelle version %1$s</string>
+    <string name="product_update_download">Télécharger la dernière version</string>
 </resources>

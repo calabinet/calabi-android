@@ -47,4 +47,8 @@
     <string name="nat_matrix_nat3_note">Directo con NAT1–NAT3; con NAT4 puede usar relé</string>
     <string name="nat_matrix_nat4_punch">Limitado</string>
     <string name="nat_matrix_nat4_note">Directo con NAT1/NAT2; NAT4 ↔ NAT4 usa relé</string>
+    <string name="device_path_label">Ruta de conexión</string>
+    <string name="device_endpoint_label">Dirección de conexión</string>
+    <string name="path_scope_lan">LAN</string>
+    <string name="path_scope_public">Pública</string>
 </resources>

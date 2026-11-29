@@ -115,12 +115,14 @@ fun HomeScreen(onConnect: () -> Unit, onDisconnect: () -> Unit, onSignedOut: () 
         }
         initialLoading = false
         launch { model.refreshReplaceable() }
+        launch { model.refreshAppRelease() }
         var tick = 1
         while (true) {
             delay(2000)
             model.refreshLive()
             if (tick % 5 == 0) model.refreshNodes()
             if (tick % 30 == 0) model.refreshReplaceable()
+            if (tick % 900 == 0) model.refreshAppRelease()
             tick++
         }
     }
@@ -147,7 +149,7 @@ fun HomeScreen(onConnect: () -> Unit, onDisconnect: () -> Unit, onSignedOut: () 
         }
     }, bottomBar = {
         if (!imeVisible && route == null && !(tab == 3 && fileSending) && !(tab == 2 && settingsDetail)) {
-            BottomNav(tab, pendingIncomingFileCount) {
+            BottomNav(tab, pendingIncomingFileCount, hasSettingsBadge = model.hasAppUpdate) {
                 tab = it
                 if (it == 3 && pendingIncomingFileCount > 0) fileReview = true
             }

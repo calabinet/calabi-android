@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="product_android_version">Android 버전</string>
+    <string name="product_android_version">모바일 버전</string>
     <string name="product_core_version">실행 중인 코어 버전</string>
     <string name="product_core_commit">코어 커밋</string>
+    <string name="product_update_available">새 버전 %1$s</string>
+    <string name="product_update_download">최신 버전 다운로드</string>
 </resources>

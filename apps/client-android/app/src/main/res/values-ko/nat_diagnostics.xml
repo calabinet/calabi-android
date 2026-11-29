@@ -47,4 +47,8 @@
     <string name="nat_matrix_nat3_note">NAT1–NAT3와 직결 가능; NAT4와는 릴레이 가능</string>
     <string name="nat_matrix_nat4_punch">제한됨</string>
     <string name="nat_matrix_nat4_note">NAT1/NAT2와 직결 시도; NAT4 ↔ NAT4는 릴레이</string>
+    <string name="device_path_label">연결 경로</string>
+    <string name="device_endpoint_label">연결 주소</string>
+    <string name="path_scope_lan">LAN</string>
+    <string name="path_scope_public">공인</string>
 </resources>

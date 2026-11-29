@@ -292,7 +292,7 @@ fun LabeledField(
 }
 
 @Composable
-private fun BottomNavIcon(icon: Int, tint: Color, pendingCount: Int) {
+private fun BottomNavIcon(icon: Int, tint: Color, pendingCount: Int, showDot: Boolean = false) {
     BadgedBox(badge = {
         if (pendingCount > 0) {
             val description = pluralStringResource(R.plurals.files_notification_count, pendingCount, pendingCount)
@@ -305,6 +305,11 @@ private fun BottomNavIcon(icon: Int, tint: Color, pendingCount: Int) {
                 Text(if (pendingCount > 99) "99+" else pendingCount.toString(),
                     fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
+        } else if (showDot) {
+            Badge(
+                modifier = Modifier.size(8.dp),
+                containerColor = Palette.danger,
+            )
         }
     }) {
         Glyph(icon, tint, 20.dp)
@@ -313,7 +318,7 @@ private fun BottomNavIcon(icon: Int, tint: Color, pendingCount: Int) {
 
 /** Equal-width tabs grow for larger text and long translations. */
 @Composable
-fun BottomNav(tab: Int, pendingIncomingFileCount: Int, onTab: (Int) -> Unit) {
+fun BottomNav(tab: Int, pendingIncomingFileCount: Int, hasSettingsBadge: Boolean = false, onTab: (Int) -> Unit) {
     val tabs = buildList {
         add(Triple(0, R.drawable.ic_mesh, R.string.tab_mesh))
         add(Triple(1, R.drawable.ic_tunnel, R.string.tab_tunnels))
@@ -335,7 +340,12 @@ fun BottomNav(tab: Int, pendingIncomingFileCount: Int, onTab: (Int) -> Unit) {
                                 .selectable(selected = tab == index, onClick = { onTab(index) }, role = Role.Tab)
                                 .padding(horizontal = 10.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                BottomNavIcon(icon, if (tab == index) Palette.accent else Palette.muted, if (index == 3) pendingIncomingFileCount else 0)
+                                BottomNavIcon(
+                                    icon,
+                                    if (tab == index) Palette.accent else Palette.muted,
+                                    if (index == 3) pendingIncomingFileCount else 0,
+                                    showDot = index == 2 && hasSettingsBadge,
+                                )
                                 Text(stringResource(label), fontSize = 12.sp, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     color = if (tab == index) Palette.accent else Palette.muted)
                             }
@@ -352,7 +362,12 @@ fun BottomNav(tab: Int, pendingIncomingFileCount: Int, onTab: (Int) -> Unit) {
                     .padding(horizontal = 4.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(Modifier.background(if (tab == index) Palette.accentSoft else Color.Transparent, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 3.dp)) {
-                        BottomNavIcon(icon, if (tab == index) Palette.accent else Palette.muted, if (index == 3) pendingIncomingFileCount else 0)
+                        BottomNavIcon(
+                            icon,
+                            if (tab == index) Palette.accent else Palette.muted,
+                            if (index == 3) pendingIncomingFileCount else 0,
+                            showDot = index == 2 && hasSettingsBadge,
+                        )
                     }
                     Text(stringResource(label), fontSize = 12.sp, lineHeight = 16.sp, color = if (tab == index) Palette.accent else Palette.muted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -547,10 +562,16 @@ fun PageHeading(title: String, modifier: Modifier = Modifier, onBack: (() -> Uni
 }
 
 @Composable
-fun IconLinkRow(title: String, hint: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+fun IconLinkRow(title: String, hint: String, @DrawableRes icon: Int, showBadge: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(40.dp).background(Palette.accentSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Glyph(icon, Palette.accent) }
+        BadgedBox(badge = {
+            if (showBadge) {
+                Badge(modifier = Modifier.size(8.dp), containerColor = Palette.danger)
+            }
+        }) {
+            Box(Modifier.size(40.dp).background(Palette.accentSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Glyph(icon, Palette.accent) }
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = Styles.rowTitle)
             if (hint.isNotBlank()) Text(hint, style = Styles.hint)

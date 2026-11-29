@@ -47,4 +47,8 @@
     <string name="nat_matrix_nat3_note">可與 NAT1–NAT3 直連；遇 NAT4 可能走中繼</string>
     <string name="nat_matrix_nat4_punch">受限</string>
     <string name="nat_matrix_nat4_note">遇 NAT1/NAT2 可嘗試直連；NAT4 ↔ NAT4 需走中繼</string>
+    <string name="device_path_label">連線路徑</string>
+    <string name="device_endpoint_label">連線位址</string>
+    <string name="path_scope_lan">內網</string>
+    <string name="path_scope_public">公網</string>
 </resources>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="product_android_version">Android 版本</string>
+    <string name="product_android_version">行動版版本</string>
     <string name="product_core_version">執行中的核心版本</string>
     <string name="product_core_commit">核心提交</string>
+    <string name="product_update_available">發現新版本 %1$s</string>
+    <string name="product_update_download">前往下載新版本</string>
 </resources>
