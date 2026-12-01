@@ -1,21 +1,32 @@
 package net.calabi.app.rdp
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.calabi.app.ui.InlineNotice
-import net.calabi.app.ui.NoticeTone
 import net.calabi.app.R
+
+@Composable
+internal fun RdpSendDialog(imageReady: Boolean, filesReady: Boolean, onImage: () -> Unit,
+    onFile: () -> Unit, dismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.rdp_send)) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.rdp_send_hint), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(enabled = imageReady, onClick = onImage, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rdp_clip_choose_image))
+            }
+            OutlinedButton(enabled = filesReady, onClick = onFile, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rdp_send_files))
+            }
+            if (!filesReady) Text(stringResource(R.string.rdp_send_files_disabled), style = MaterialTheme.typography.bodySmall)
+        }
+    }, confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.settings_cancel)) } })
+}
 
 internal data class RdpShortcut(val label: String, val modifiers: IntArray, val scan: Int)
 internal object RdpShortcuts {
@@ -71,70 +82,4 @@ internal object RdpClipboardText {
         }
         return result
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun RdpClipboardDialog(
-    session: RdpSession,
-    onQuickPaste: () -> Unit,
-    onQuickPull: () -> Unit,
-    dismiss: () -> Unit,
-) {
-    val manager = LocalContext.current.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val ready by session.clipboardReady.collectAsState()
-    val result by session.clipboardResult.collectAsState()
-    var text by remember { mutableStateOf("") }
-    var request by remember { mutableStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf(0) }
-    DisposableEffect(session) { onDispose { session.cancelClipboard() } }
-    LaunchedEffect(result.id) {
-        if (result.id != 0 && result.id == request) {
-            busy = false
-            message = when (result.error) {
-                0 -> if (result.sending) R.string.rdp_clip_sent else R.string.rdp_clip_received
-                2 -> R.string.rdp_clip_no_text
-                3 -> R.string.rdp_clip_invalid
-                4 -> R.string.rdp_clip_timeout
-                5 -> R.string.rdp_clip_changed
-                else -> R.string.rdp_clip_unavailable
-            }
-            if (result.error == 0 && result.text != null) text = result.text!!
-        }
-    }
-    LaunchedEffect(ready) { if (!ready && busy) { session.cancelClipboard(); busy = false; message = R.string.rdp_clip_unavailable } }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.rdp_clipboard)) }, text = {
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = ready && !busy, onClick = { dismiss(); onQuickPaste() }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.rdp_quick_paste))
-            }
-            OutlinedButton(enabled = ready && !busy, onClick = { dismiss(); onQuickPull() }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.rdp_quick_copy_pc))
-            }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text(stringResource(R.string.rdp_clip_hint), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(value = text, onValueChange = { if (it.length <= RdpClipboardText.MAX) text = it else message = R.string.rdp_clip_invalid },
-                enabled = !busy, label = { Text(stringResource(R.string.rdp_clip_text)) }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
-            FlowRow {
-                TextButton(enabled = !busy, onClick = {
-                    val clip = manager.primaryClip
-                    val value = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text?.toString() else null
-                    if (value == null) message = R.string.rdp_clip_no_text
-                    else if (value.length > RdpClipboardText.MAX) message = R.string.rdp_clip_invalid
-                    else { text = value; message = 0 }
-                }) { Text(stringResource(R.string.rdp_clip_paste_phone)) }
-                TextButton(enabled = !busy, onClick = {
-                    manager.setPrimaryClip(ClipData.newPlainText("Calabi", text)); message = R.string.rdp_clip_copied
-                }) { Text(stringResource(R.string.rdp_clip_copy_phone)) }
-            }
-            OutlinedButton(enabled = ready && !busy && text.isNotEmpty(), onClick = {
-                val outgoing = runCatching { RdpClipboardText.windows(text) }.getOrNull()
-                if (outgoing == null) message = R.string.rdp_clip_invalid
-                else { busy = true; message = 0; request = session.clipboard(outgoing) }
-            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.rdp_clip_send)) }
-            if (!ready && message == 0) InlineNotice(stringResource(R.string.rdp_clip_unavailable), tone = NoticeTone.Warning)
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (message != 0) InlineNotice(stringResource(message), tone = if (message in setOf(R.string.rdp_clip_sent, R.string.rdp_clip_received, R.string.rdp_clip_copied)) NoticeTone.Info else NoticeTone.Warning)
-        }
-    }, confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } })
 }

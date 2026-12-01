@@ -2,6 +2,7 @@
 #include <freerdp/svc.h>
 #include <freerdp/channels/channels.h>
 #include <pthread.h>
+#include <winpr/sysinfo.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +10,8 @@
 enum {
     CALABI_IME_V1_SIZE = 8,
     CALABI_IME_V2_SIZE = 20,
-    CALABI_IME_MAX_SIZE = 20,
+    CALABI_IME_V3_SIZE = 40,
+    CALABI_IME_MAX_SIZE = 40,
     CALABI_IME_TAP_SIZE = 8,
     CALABI_IME_VERSION_1 = 1,
     CALABI_IME_VERSION_2 = 2,
@@ -19,11 +21,13 @@ enum {
 typedef void (*CalabiImeCallback)(void* user, BOOL editing, int flags, int tap_ack, uint32_t seq,
                                   int caret_x, int caret_y,
                                   int left, int top, int right, int bottom);
+typedef void (*CalabiCaptionCallback)(void* user, const uint16_t* geometry);
 
 typedef struct CalabiImeChannel CalabiImeChannel;
 
 typedef struct {
     CalabiImeCallback callback;
+    CalabiCaptionCallback caption_callback;
     void* user;
     CalabiImeChannel** slot;
     pthread_mutex_t* slot_lock;
@@ -34,6 +38,7 @@ struct CalabiImeChannel {
     void* init;
     DWORD open;
     CalabiImeCallback callback;
+    CalabiCaptionCallback caption_callback;
     void* user;
     CalabiImeChannel** slot;
     pthread_mutex_t* slot_lock;
@@ -41,7 +46,24 @@ struct CalabiImeChannel {
     UINT used;
     UINT expected;
     BOOL collecting;
+    BOOL caps_attempted;
+    UINT64 caps_attempt_at;
 };
+
+// The Windows monitor can open or take over this channel after CONNECTED.
+// Re-advertise on legacy replies, including after a v3-capable monitor restarts.
+static void calabi_ime_advertise(CalabiImeChannel* channel) {
+    const UINT64 now = GetTickCount64();
+    if (!channel->open || (channel->caps_attempted && now - channel->caps_attempt_at < 1000))
+        return;
+    channel->caps_attempted = TRUE;
+    channel->caps_attempt_at = now;
+    BYTE* caps = calloc(CALABI_IME_TAP_SIZE, 1);
+    if (!caps) return;
+    caps[0] = 2; caps[1] = 2; caps[2] = 1;
+    if (channel->api.pVirtualChannelWriteEx(channel->init, channel->open, caps, CALABI_IME_TAP_SIZE, caps) != CHANNEL_RC_OK)
+        free(caps);
+}
 
 static uint16_t calabi_ime_be16(const BYTE* p) {
     return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
@@ -64,7 +86,7 @@ static VOID VCAPITYPE calabi_ime_event(void* user, DWORD handle, UINT event, voi
         return;
     if (flags & CHANNEL_FLAG_FIRST) {
         channel->used = 0;
-        channel->expected = (total == CALABI_IME_V1_SIZE || total == CALABI_IME_V2_SIZE) ? total : 0;
+        channel->expected = (total == CALABI_IME_V1_SIZE || total == CALABI_IME_V2_SIZE || total == CALABI_IME_V3_SIZE) ? total : 0;
         channel->collecting = channel->expected > 0;
     }
     if (!channel->collecting || total != channel->expected ||
@@ -87,7 +109,8 @@ static VOID VCAPITYPE calabi_ime_event(void* user, DWORD handle, UINT event, voi
     int caret_x = 0, caret_y = 0, left = 0, top = 0, right = 0, bottom = 0;
     if (ver == CALABI_IME_VERSION_1 && channel->used == CALABI_IME_V1_SIZE) {
         pkt_flags &= 0x03;
-    } else if (ver == CALABI_IME_VERSION_2 && channel->used == CALABI_IME_V2_SIZE) {
+    } else if ((ver == CALABI_IME_VERSION_2 && channel->used == CALABI_IME_V2_SIZE) ||
+               (ver == 3 && channel->used == CALABI_IME_V3_SIZE)) {
         tap_ack = (int)channel->packet[3];
         caret_x = (int)calabi_ime_be16(channel->packet + 8);
         caret_y = (int)calabi_ime_be16(channel->packet + 10);
@@ -98,8 +121,15 @@ static VOID VCAPITYPE calabi_ime_event(void* user, DWORD handle, UINT event, voi
     } else {
         return;
     }
+    if (ver == 3) channel->caps_attempted = FALSE;
+    else calabi_ime_advertise(channel);
     if (channel->callback)
         channel->callback(channel->user, editing, pkt_flags, tap_ack, seq, caret_x, caret_y, left, top, right, bottom);
+    if (channel->caption_callback) {
+        uint16_t geometry[10] = {0};
+        if (ver == 3) for (size_t i = 0; i < 10; i++) geometry[i] = calabi_ime_be16(channel->packet + 20 + i * 2);
+        channel->caption_callback(channel->user, geometry);
+    }
 }
 
 static void calabi_ime_set_slot(CalabiImeChannel* channel, CalabiImeChannel* value) {
@@ -119,6 +149,10 @@ static VOID VCAPITYPE calabi_ime_init(void* user, void* init, UINT event, void* 
             channel->open = 0;
         } else {
             calabi_ime_set_slot(channel, channel);
+            // Explicit opt-in: older Windows agents ignore this unknown request
+            // and keep sending v2, so their IME support is unaffected.
+            // Wait for the first server reply: it proves a monitor is reading.
+            channel->caps_attempted = FALSE;
         }
     } else if (event == CHANNEL_EVENT_DISCONNECTED) {
         channel->collecting = FALSE;
@@ -128,6 +162,7 @@ static VOID VCAPITYPE calabi_ime_init(void* user, void* init, UINT event, void* 
             channel->open = 0;
             if (channel->callback)
                 channel->callback(channel->user, FALSE, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            if (channel->caption_callback) { uint16_t empty[10] = {0}; channel->caption_callback(channel->user, empty); }
         }
     } else if (event == CHANNEL_EVENT_TERMINATED) {
         calabi_ime_set_slot(channel, NULL);
@@ -148,6 +183,7 @@ static BOOL VCAPITYPE calabi_ime_entry(PCHANNEL_ENTRY_POINTS_EX api, void* init)
     channel->api = *api;
     channel->init = init;
     channel->callback = config->callback;
+    channel->caption_callback = config->caption_callback;
     channel->user = config->user;
     channel->slot = config->slot;
     channel->slot_lock = config->slot_lock;
@@ -161,9 +197,9 @@ static BOOL VCAPITYPE calabi_ime_entry(PCHANNEL_ENTRY_POINTS_EX api, void* init)
     return TRUE;
 }
 
-static UINT calabi_ime_load(freerdp* rdp, CalabiImeCallback callback, void* user,
+static UINT calabi_ime_load(freerdp* rdp, CalabiImeCallback callback, CalabiCaptionCallback caption_callback, void* user,
                             CalabiImeChannel** slot, pthread_mutex_t* slot_lock) {
-    CalabiImeConfig config = { callback, user, slot, slot_lock };
+    CalabiImeConfig config = { .callback = callback, .caption_callback = caption_callback, .user = user, .slot = slot, .slot_lock = slot_lock };
     return freerdp_channels_client_load_ex(rdp->context->channels, rdp->context->settings,
                                            calabi_ime_entry, &config);
 }

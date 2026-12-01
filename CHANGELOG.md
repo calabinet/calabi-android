@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.4.0 — 2026-11-30
+
+- **Added:** Foreground remote desktop sessions share text clipboards in both directions, including text copied in another phone app when returning to the session.
+- **Changed:** Keyboard Copy and Paste use native Windows semantics for remote text, images and files, preserving remote file clipboard contents instead of replacing them with stale phone text. Copying remote files does not automatically download them.
+- **Fixed:** Remote text can be copied back to the phone after clipboard channel initialization; cancelled requests no longer delay the next copy.
+- **Added:** Explicit file sending saves into Downloads/Calabi on an upgraded Windows host, with progress and cancellation. Requires Windows desktop 3.5.0.
+- **Changed:** Image paste offers compressed PNG when useful, with bitmap fallback for applications that require it.
+- **Changed:** Automatic display scaling preserves more usable desktop space; touch compatibility improves Windows title-bar controls and text-input focus.
+- **Changed:** Simplified copy, paste and send controls; removed the temporary clipboard diagnostics from connection details.
+- **Changed:** Bundles Calabi core 2.12.0.
+
+Install over the existing official app to retain identity, account and settings. The package remains net.calabi.app with the established signing certificate; the version code is 3004000.
+
 ## 3.3.0 — 2026-11-29
 
 - **Added:** Tapping a verified text field in a Windows remote desktop session opens the mobile keyboard automatically, including fields in elevated applications. Requires a Windows host upgraded to desktop 3.4.0 or core 2.11.0.

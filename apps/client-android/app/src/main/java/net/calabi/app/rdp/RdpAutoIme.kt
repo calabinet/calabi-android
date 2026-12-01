@@ -167,7 +167,9 @@ internal class RdpAutoImeController(
                     armedTapId = 0
                     return Action.CANCEL_HIDE
                 }
-                val ackMatches = focus.tapAck == armedTapId || focus.tapAck == 0
+                // Caption geometry heartbeats also carry the previous focus. An
+                // unacknowledged snapshot cannot authorize this new tap.
+                val ackMatches = focus.tapAck == armedTapId
                 if (focus.pointerInInput && ackMatches) {
                     armedTapId = 0
                     autoOpened = true

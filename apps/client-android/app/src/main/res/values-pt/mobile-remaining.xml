@@ -109,8 +109,8 @@
     <string name="rdp_drag">Arrastar</string>
     <string name="rdp_tools">Ferramentas</string>
     <string name="rdp_shortcuts">Atalhos</string>
-    <string name="rdp_clipboard">Área de transferência de texto</string>
-    <string name="rdp_clip_hint">O texto simples só é transferido ao tocar em um botão. Envie ao computador e use Ctrl+V nele. Receber texto não substitui a área de transferência do telefone até tocar em Copiar para o telefone.</string>
+    <string name="rdp_clipboard">Área de transferência</string>
+    <string name="rdp_clip_hint">O texto é compartilhado automaticamente nos dois sentidos enquanto esta área de trabalho remota está em primeiro plano. Colar usa a área de transferência compartilhada. Use Enviar para imagens e arquivos do telefone.</string>
     <string name="rdp_clip_text">Texto</string>
     <string name="rdp_clip_paste_phone">Colar do telefone</string>
     <string name="rdp_clip_copy_phone">Copiar para o telefone</string>
@@ -441,7 +441,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Aumenta textos e botões do Windows para facilitar o toque. Aplica ao conectar ou na hora no modo Ajustar à tela.</string>
-    <string name="rdp_quick_paste">Colar do celular</string>
+    <string name="rdp_quick_paste">Colar</string>
     <string name="rdp_quick_copy_pc">Pegar do PC</string>
     <string name="rdp_quick_pasted">Enviado e colado no computador.</string>
+    <string name="rdp_clip_choose_image">Colar imagem</string>
+    <string name="rdp_clip_image_invalid">Imagem ilegível ou acima do limite (8192 pixels por lado, 32 MiB decodificados).</string>
+    <string name="rdp_send">Enviar</string>
+    <string name="rdp_send_files">Enviar ficheiros</string>
+    <string name="rdp_send_hint">Cole uma imagem na entrada atual do computador ou envie qualquer ficheiro diretamente para Transferências/Calabi no computador.</string>
+    <string name="rdp_send_files_disabled">A cópia de ficheiros não está disponível nesta ligação.</string>
+    <string name="rdp_send_saved">Guardado em Transferências/Calabi no computador: %1$s</string>
+    <string name="rdp_send_download_hint">Escolha um ficheiro e toque em Enviar para guardar diretamente em Transferências/Calabi no computador. Os ficheiros existentes são mantidos; nomes duplicados recebem um número. Até 100 MiB por ficheiro.</string>
+    <string name="rdp_send_preparing">A preparar ficheiro…</string>
+    <string name="rdp_send_hide_progress">Ocultar progresso</string>
 </resources>

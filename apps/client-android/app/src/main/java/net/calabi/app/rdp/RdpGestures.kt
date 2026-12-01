@@ -39,6 +39,7 @@ internal class RdpGestures(
     private val onTapFeedback: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
     private val onFlingChanged: (Boolean) -> Unit = {},
     private val onPrimaryTap: (Float, Float) -> Unit = { _, _ -> },
+    private val mouseOnlyTap: (Float, Float) -> Boolean = { _, _ -> false },
 ) {
     companion object {
         const val LONG_PRESS_MS = 450L
@@ -86,6 +87,7 @@ internal class RdpGestures(
     private var flingX = 0f; private var flingY = 0f
     private var longPressFired = false
     private var rdpeiActive = false
+    private var captionMouseGesture = false
     private var rdpeiPointerId = -1
     private var rdpeiRemoteX = 0
     private var rdpeiRemoteY = 0
@@ -170,6 +172,7 @@ internal class RdpGestures(
         cancelRdpei()
         stopFling()
         release()
+        captionMouseGesture = false
         valid = false; multi = false; pairEnded = true; kind = 4; scrollX = 0f; scrollY = 0f
         scrollVelX = 0f; scrollVelY = 0f; lastScrollAt = 0L
         moved = false; doubleTap = false; lastTapAt = 0; longPressFired = false
@@ -179,6 +182,7 @@ internal class RdpGestures(
     private fun click(right: Boolean, x: Float, y: Float) {
         if (if (trackpad) !prepareCursor() else viewport.remote(x, y) == null) return
         val button = if (right) 0x2000 else 0x1000
+        if (captionMouseGesture) emit(0x0800, x, y)
         emit(0x8000 or button, x, y); emit(button, x, y)
         if (rightClick) { rightClick = false; rightConsumed() }
     }
@@ -225,7 +229,9 @@ internal class RdpGestures(
                 startX = event.x; startY = event.y; lastX = event.x; lastY = event.y
                 lastMoveAt = event.eventTime
                 longPressFired = false
-                if (shouldUseNativeTouch()) {
+                val direct = viewport.remote(startX, startY)
+                captionMouseGesture = shouldUseNativeTouch() && direct != null && mouseOnlyTap(direct.x, direct.y)
+                if (shouldUseNativeTouch() && !captionMouseGesture) {
                     val point = viewport.remote(startX, startY)
                     valid = point != null
                     if (point != null) {

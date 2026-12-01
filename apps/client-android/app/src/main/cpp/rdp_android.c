@@ -50,7 +50,7 @@ typedef struct { BYTE* data; size_t bytes; int width, height; uint64_t seq; } Fr
 typedef struct Session {
     JavaVM* vm;
     jobject callback;
-    jmethodID state_cb, frame_cb, verify_cb, clipboard_cb, recovery_cb, graphics_cb, touch_cb, ime_cb;
+    jmethodID state_cb, frame_cb, verify_cb, clipboard_cb, recovery_cb, graphics_cb, touch_cb, ime_cb, caption_cb;
     JNIEnv* worker_env;
     freerdp* rdp;
     rdpSettings* initial_settings;
@@ -154,6 +154,16 @@ static void ime_focus_notify(void* user, BOOL editing, int flags, int tap_ack, u
     if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); }
 }
 
+static void caption_notify(void* user, const uint16_t* g) {
+    Session* s = user;
+    if (!s || atomic_load(&s->stopped) || !s->caption_cb) return;
+    JNIEnv* env = thread_jni_env(s->vm);
+    if (!env) return;
+    (*env)->CallVoidMethod(env, s->callback, s->caption_cb,
+        (jint)g[0], (jint)g[1], (jint)g[2], (jint)g[3], (jint)g[4], (jint)g[5],
+        (jint)g[6], (jint)g[7], (jint)g[8], (jint)g[9]);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
 static void graphics_notify(rdpContext* context, int mode) {
     Session* s = session_of(context);
     __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "graphics_mode=%d", mode);
@@ -243,7 +253,7 @@ static BOOL load_channels(freerdp* instance) {
     if (!load_static(ctx, CLIPRDR_SVC_CHANNEL_NAME, NULL)) return FALSE;
     if (s->copy_key[0] && copy_binding_load(instance, (UINT16)s->port, s->copy_key) != CHANNEL_RC_OK)
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "File copy binding channel unavailable");
-    if (calabi_ime_load(instance, ime_focus_notify, s, &s->ime_channel, &s->lock) != CHANNEL_RC_OK)
+    if (calabi_ime_load(instance, ime_focus_notify, caption_notify, s, &s->ime_channel, &s->lock) != CHANNEL_RC_OK)
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "IME focus channel unavailable");
     if (!calabi_rdp_load_audio(ctx, load_static)) {
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "Audio playback channel unavailable");
@@ -830,6 +840,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
     s->graphics_cb = (*env)->GetMethodID(env, cls, "onNativeGraphics", "(I)V");
     s->touch_cb = (*env)->GetMethodID(env, cls, "onNativeTouch", "(Z)V");
     s->ime_cb = (*env)->GetMethodID(env, cls, "onNativeImeFocus", "(ZIIIIIIIII)V");
+    s->caption_cb = (*env)->GetMethodID(env, cls, "onNativeCaption", "(IIIIIIIIII)V");
     (*env)->DeleteLocalRef(env, cls);
     char *h = string_copy(env, host), *l = string_copy(env, local), *p = string_copy(env, pin);
     char *u = string_copy(env, user), *d = string_copy(env, domain), *pw = string_copy(env, password);
@@ -1037,6 +1048,14 @@ JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_clipboard(JNIEnv* e
         jlong handle, jint command, jstring text, jint requestId) {
     (void)self; Session* s = (Session*)(uintptr_t)handle;
     return s && !atomic_load(&s->stopped) && (command == 3 || atomic_load(&s->foreground)) && calabi_clip_request(&s->clipboard, env, command, text, requestId);
+}
+
+JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_clipboardImage(JNIEnv* env, jobject self,
+    jlong handle, jbyteArray image, jbyteArray png, jint requestId) {
+    (void)self;
+    Session* s = (Session*)(uintptr_t)handle;
+    return s && !atomic_load(&s->stopped) && atomic_load(&s->foreground) &&
+        calabi_clip_image(&s->clipboard, env, image, png, requestId);
 }
 
 JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_input(JNIEnv* env, jobject self, jlong handle, jint kind, jint flags, jint x, jint y) {

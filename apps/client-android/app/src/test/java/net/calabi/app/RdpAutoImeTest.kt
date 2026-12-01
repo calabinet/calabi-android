@@ -116,6 +116,19 @@ class RdpAutoImeTest {
     }
 
     @Test
+    fun oldFocusHeartbeatCannotOpenKeyboardForFileTap() {
+        val c = RdpAutoImeController()
+        val tap = c.onUserTap(nowMs = 1000L)
+        assertEquals(Action.CANCEL_HIDE, c.onRemoteFocus(focusEvent(seq = 7, pointerInInput = true, tapAck = 0), nowMs = 1020L))
+        assertFalse(c.autoOpened)
+        assertEquals(Action.NONE, c.onRemoteFocus(RdpImeFocus(editing = false, seq = 8), nowMs = 1080L))
+        assertFalse(c.autoOpened)
+        val inputTap = c.onUserTap(nowMs = 2000L)
+        assertTrue(inputTap != tap)
+        assertEquals(Action.SHOW, c.onRemoteFocus(focusEvent(seq = 9, pointerInInput = true, tapAck = inputTap), nowMs = 2080L))
+    }
+
+    @Test
     fun focusTargetUsesTapDirectlyWhenTapTriggeredAndCaretOtherwise() {
         val focus = focusEvent(seq = 2, pointerInInput = true)
         val (tx, ty) = focus.resolveTarget(1920, 1080, cursorX = 1234f, cursorY = 890f, preferCursor = true)

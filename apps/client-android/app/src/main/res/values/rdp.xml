@@ -23,8 +23,8 @@
     <string name="rdp_drag">Drag</string>
     <string name="rdp_tools">Tools</string>
     <string name="rdp_shortcuts">Shortcuts</string>
-    <string name="rdp_clipboard">Text clipboard</string>
-    <string name="rdp_clip_hint">Plain text is transferred only when you press a button. Send to the computer, then use Ctrl+V there. Receiving text does not overwrite the phone clipboard until you press Copy to phone.</string>
+    <string name="rdp_clipboard">Clipboard</string>
+    <string name="rdp_clip_hint">Text is shared automatically while this remote desktop is in the foreground. Paste uses the shared clipboard. Use Send for phone images and files.</string>
     <string name="rdp_clip_text">Text</string>
     <string name="rdp_clip_paste_phone">Paste from phone</string>
     <string name="rdp_clip_copy_phone">Copy to phone</string>
@@ -88,7 +88,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Scales Windows text and buttons for easier finger taps. Applies on connection, or live in Match display mode.</string>
-    <string name="rdp_quick_paste">Paste phone</string>
+    <string name="rdp_quick_paste">Paste</string>
     <string name="rdp_quick_copy_pc">Get PC text</string>
     <string name="rdp_quick_pasted">Sent and pasted to computer.</string>
+    <string name="rdp_clip_choose_image">Paste image</string>
+    <string name="rdp_clip_image_invalid">Cannot read this image, or it exceeds the limit (8192 pixels per side, 32 MiB decoded).</string>
+    <string name="rdp_send">Send</string>
+    <string name="rdp_send_files">Send files</string>
+    <string name="rdp_send_hint">Paste an image into the current computer input, or send any file directly to Downloads/Calabi on the computer.</string>
+    <string name="rdp_send_files_disabled">File copy is unavailable for this connection.</string>
+    <string name="rdp_send_saved">Saved to Downloads/Calabi on the computer: %1$s</string>
+    <string name="rdp_send_download_hint">Choose a file and tap Send to save directly to Downloads/Calabi on the computer. Existing files are kept; duplicate names receive a number. Up to 100 MiB per file.</string>
+    <string name="rdp_send_preparing">Preparing file…</string>
+    <string name="rdp_send_hide_progress">Hide progress</string>
 </resources>

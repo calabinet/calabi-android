@@ -14,8 +14,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal data class RdpClipboardResult(val id: Int = 0, val error: Int = 0, val text: String? = null, val sending: Boolean = false)
-
 /** One authorized session. Transport repair retains native credentials only until close. */
 @Keep
 internal class RdpSession(
@@ -24,7 +22,11 @@ internal class RdpSession(
     private val hardware: Boolean = true,
     private val audio: Boolean = false,
     val initialScale: Int = 100,
+    automaticDensity: Float? = null,
 ) {
+    private var automaticDensity = automaticDensity
+    private var viewportWidth = 0
+    private var viewportHeight = 0
     companion object {
         const val BACKGROUND_TIMEOUT_MS = 60_000L
         fun terminal(code: Int) = code >= 2 && code != 6
@@ -55,6 +57,14 @@ internal class RdpSession(
     @Keep fun onNativeGraphics(mode: Int) { main.post { if (!closed) mutableGraphics.value = mode } }
     private val mutableTouchReady = MutableStateFlow(false)
     val touchReady = mutableTouchReady.asStateFlow()
+    var captionButtons: RdpCaptionButtons? = null; private set
+    @Keep fun onNativeCaption(width: Int, height: Int, ml: Int, mt: Int, mr: Int, mb: Int, cl: Int, ct: Int, cr: Int, cb: Int) {
+        main.post {
+            captionButtons = if (!closed && mutableInteractive.value && width > 0 && height > 0)
+                RdpCaptionButtons(width, height, RdpCaptionRect(ml, mt, mr, mb), RdpCaptionRect(cl, ct, cr, cb), SystemClock.uptimeMillis())
+                else null
+        }
+    }
     @Keep fun onNativeTouch(ready: Boolean) { main.post { if (!closed) mutableTouchReady.value = ready } }
     private val mutableImeFocus = MutableStateFlow(RdpImeFocus())
     val imeFocus = mutableImeFocus.asStateFlow()
@@ -85,6 +95,8 @@ internal class RdpSession(
     val clipboardReady = clipboardAvailable.asStateFlow()
     private val mutableClipboard = MutableStateFlow(RdpClipboardResult())
     val clipboardResult = mutableClipboard.asStateFlow()
+    private val remoteClipboardChanges = MutableStateFlow(RdpRemoteClipboard())
+    val remoteClipboard = remoteClipboardChanges.asStateFlow()
     @Volatile private var frameWidth = 0
     @Volatile private var frameHeight = 0
     @Volatile private var lastFramePostedAt = 0L
@@ -156,6 +168,7 @@ internal class RdpSession(
     }
 
     private fun suspendInteraction() {
+        captionButtons = null
         mutableInteractive.value = false
         inputs.setEnabled(false)
         synchronized(lock) { if (handle != 0L) RdpNative.foreground(handle, false) }
@@ -237,28 +250,36 @@ internal class RdpSession(
         main.post {
             if (closed) return@post
             if (id == 0) clipboardAvailable.value = error == 0
+            else if (id == -1) remoteClipboardChanges.value = RdpRemoteClipboard(
+                remoteClipboardChanges.value.revision + 1, error == 0)
+            else if (id == -2) remoteClipboardChanges.value = remoteClipboardChanges.value.let {
+                it.copy(refresh = it.refresh + 1)
+            }
             else if (id == clipboardRequest) {
                 clipboardRequest = 0
-                mutableClipboard.value = mutableClipboard.value.copy(id = id, error = error,
+                mutableClipboard.value = RdpClipboardResult(id = id, error = error,
                     text = value?.replace("\r\n", "\n"))
             }
         }
     }
 
-    /** Called only by explicit foreground UI actions; no platform clipboard is read here. */
-    fun clipboard(text: String? = null): Int {
+    /** Foreground actions and sharing coordinator only; no platform clipboard is read here. */
+    fun clipboard(text: String? = null, image: RdpClipboardImage.Payload? = null): Int {
         cancelClipboard()
         val id = clipboardIds.incrementAndGet()
         clipboardRequest = id
-        mutableClipboard.value = RdpClipboardResult(sending = text != null)
+        mutableClipboard.value = RdpClipboardResult(sending = text != null || image != null, pendingId = id)
         val accepted = synchronized(lock) {
-            handle != 0L && !closed && mutableInteractive.value && RdpNative.clipboard(handle, if (text != null) 1 else 2, text, id)
+            handle != 0L && !closed && mutableInteractive.value &&
+                if (image != null) RdpNative.clipboardImage(handle, image.dib, image.png, id)
+                else RdpNative.clipboard(handle, if (text != null) 1 else 2, text, id)
         }
         if (!accepted) onNativeClipboard(id, null, 1)
         return id
     }
 
-    fun cancelClipboard() {
+    fun cancelClipboard(expectedId: Int? = null) {
+        if (expectedId != null && expectedId != clipboardRequest) return
         val id = clipboardRequest
         clipboardRequest = 0
         if (id != 0) synchronized(lock) { if (handle != 0L && !closed) RdpNative.clipboard(handle, 3, null, id) }
@@ -316,11 +337,19 @@ internal class RdpSession(
     fun text(text: String) { inputs.text(text) }
 
     fun viewport(width: Int, height: Int) = synchronized(lock) {
-        if (handle != 0L && !closed) RdpNative.viewport(handle, width, height)
+        if (width < 200 || height < 200) return@synchronized
+        viewportWidth = width; viewportHeight = height
+        if (handle != 0L && !closed) {
+            automaticDensity?.let { RdpNative.scale(handle, RdpScale.AUTO.resolve(it, quality, width, height)) }
+            RdpNative.viewport(handle, width, height)
+        }
     }
 
-    fun setScale(scalePercent: Int) = synchronized(lock) {
-        if (handle != 0L && !closed) RdpNative.scale(handle, RdpScale.clampDesktopScale(scalePercent))
+    fun setScale(scalePercent: Int, automaticDensity: Float? = null) = synchronized(lock) {
+        this.automaticDensity = automaticDensity
+        val scale = if (automaticDensity != null && viewportWidth > 0 && viewportHeight > 0)
+            RdpScale.AUTO.resolve(automaticDensity, quality, viewportWidth, viewportHeight) else scalePercent
+        if (handle != 0L && !closed) RdpNative.scale(handle, RdpScale.clampDesktopScale(scale))
     }
 
     fun statistics(): LongArray = synchronized(lock) {
@@ -346,6 +375,7 @@ internal class RdpSession(
         networks?.close(); networks = null
         mutableInteractive.value = false
         mutableTouchReady.value = false
+        captionButtons = null
         mutableImeFocus.value = RdpImeFocus()
         mutableState.value = code to message
         clipboardRequest = 0; clipboardAvailable.value = false; mutableClipboard.value = RdpClipboardResult()

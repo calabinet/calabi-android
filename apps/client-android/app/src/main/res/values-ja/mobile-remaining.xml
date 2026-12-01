@@ -109,8 +109,8 @@
     <string name="rdp_drag">ドラッグ</string>
     <string name="rdp_tools">ツール</string>
     <string name="rdp_shortcuts">ショートカット</string>
-    <string name="rdp_clipboard">テキストクリップボード</string>
-    <string name="rdp_clip_hint">ボタンを押したときだけプレーンテキストを転送します。コンピューターに送信した後、そちらで Ctrl+V を使ってください。受信しても「スマホにコピー」を押すまでスマホのクリップボードは上書きされません。</string>
+    <string name="rdp_clipboard">クリップボード</string>
+    <string name="rdp_clip_hint">リモートデスクトップが前面にある間、テキストのクリップボードを自動で双方向に共有します。貼り付けは共有内容を使用します。スマートフォンの画像やファイルは「送信」を使用してください。</string>
     <string name="rdp_clip_text">テキスト</string>
     <string name="rdp_clip_paste_phone">スマホから貼り付け</string>
     <string name="rdp_clip_copy_phone">スマホにコピー</string>
@@ -433,7 +433,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Windowsの文字やボタンを指で押しやすく拡大します。接続時に適用され、画面に合わせるモードでは即座に反映されます。</string>
-    <string name="rdp_quick_paste">スマホから貼付</string>
+    <string name="rdp_quick_paste">貼り付け</string>
     <string name="rdp_quick_copy_pc">PCから取得</string>
     <string name="rdp_quick_pasted">PCへ送信して貼り付けました。</string>
+    <string name="rdp_clip_choose_image">画像を貼り付け</string>
+    <string name="rdp_clip_image_invalid">画像を読み取れないか、上限を超えています（各辺8192ピクセル、デコード後32 MiB）。</string>
+    <string name="rdp_send">送信</string>
+    <string name="rdp_send_files">ファイルを送信</string>
+    <string name="rdp_send_hint">画像をパソコンの現在の入力欄に貼り付けるか、任意のファイルをパソコンの「ダウンロード/Calabi」に直接送信します。</string>
+    <string name="rdp_send_files_disabled">この接続ではファイルのコピーを利用できません。</string>
+    <string name="rdp_send_saved">パソコンの「ダウンロード/Calabi」に保存しました：%1$s</string>
+    <string name="rdp_send_download_hint">ファイルを選んで「送信」をタップするとパソコンの「ダウンロード/Calabi」に直接保存します。既存ファイルは上書きせず、同名の場合は番号を付けます。 1 ファイル最大 100 MiB。</string>
+    <string name="rdp_send_preparing">ファイルを準備中…</string>
+    <string name="rdp_send_hide_progress">進捗を非表示</string>
 </resources>

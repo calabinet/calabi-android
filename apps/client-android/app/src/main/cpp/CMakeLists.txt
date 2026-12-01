@@ -14,10 +14,15 @@ target_link_options(calabi-rdp PRIVATE "-Wl,-z,max-page-size=16384")
 
 option(CALABI_RDP_TESTS "Build the standalone Android clipboard and audio regression executables" OFF)
 if(CALABI_RDP_TESTS)
+  add_executable(calabi-rdp-ime-test ../../test/cpp/rdp_ime_test.c)
+  target_include_directories(calabi-rdp-ime-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+    "${CALABI_RDP_SDK}/include/freerdp3" "${CALABI_RDP_SDK}/include/winpr3")
+  target_link_libraries(calabi-rdp-ime-test freerdp-client3 freerdp3 winpr3)
+  target_compile_options(calabi-rdp-ime-test PRIVATE -UNDEBUG)
   add_executable(calabi-rdp-clipboard-test ../../test/cpp/rdp_clipboard_test.c rdp_clipboard.c)
   target_include_directories(calabi-rdp-clipboard-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
     "${CALABI_RDP_SDK}/include/freerdp3" "${CALABI_RDP_SDK}/include/winpr3")
-  target_link_libraries(calabi-rdp-clipboard-test freerdp3 winpr3)
+  target_link_libraries(calabi-rdp-clipboard-test freerdp3 winpr3 log)
   target_compile_options(calabi-rdp-clipboard-test PRIVATE -UNDEBUG)
   add_executable(calabi-rdp-audio-test ../../test/cpp/rdp_audio_test.c)
   target_include_directories(calabi-rdp-audio-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}

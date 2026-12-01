@@ -109,8 +109,8 @@
     <string name="rdp_drag">Ziehen</string>
     <string name="rdp_tools">Werkzeuge</string>
     <string name="rdp_shortcuts">Tastenkürzel</string>
-    <string name="rdp_clipboard">Textzwischenablage</string>
-    <string name="rdp_clip_hint">Klartext wird nur per Schaltfläche übertragen. An den Computer senden, dann dort Ctrl+V drücken. Empfangener Text überschreibt die Telefonablage erst mit „Auf Telefon kopieren“.</string>
+    <string name="rdp_clipboard">Zwischenablage</string>
+    <string name="rdp_clip_hint">Text wird automatisch in beide Richtungen geteilt, solange dieser Remotedesktop im Vordergrund ist. Einfügen verwendet die gemeinsame Zwischenablage. Bilder und Dateien vom Handy über Senden übertragen.</string>
     <string name="rdp_clip_text">Text</string>
     <string name="rdp_clip_paste_phone">Vom Telefon einfügen</string>
     <string name="rdp_clip_copy_phone">Auf Telefon kopieren</string>
@@ -437,7 +437,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Vergrößert Windows-Text und Schaltflächen für einfacheres Tippen. Gilt beim Verbinden oder live bei Anzeige anpassen.</string>
-    <string name="rdp_quick_paste">Vom Handy einfügen</string>
+    <string name="rdp_quick_paste">Einfügen</string>
     <string name="rdp_quick_copy_pc">PC-Text holen</string>
     <string name="rdp_quick_pasted">Gesendet und auf dem Computer eingefügt.</string>
+    <string name="rdp_clip_choose_image">Bild einfügen</string>
+    <string name="rdp_clip_image_invalid">Bild nicht lesbar oder zu groß (8192 Pixel pro Seite, 32 MiB dekodiert).</string>
+    <string name="rdp_send">Senden</string>
+    <string name="rdp_send_files">Dateien senden</string>
+    <string name="rdp_send_hint">Ein Bild in die aktuelle Eingabe am Computer einfügen oder beliebige Dateien direkt nach Downloads/Calabi auf dem Computer senden.</string>
+    <string name="rdp_send_files_disabled">Dateikopieren ist für diese Verbindung nicht verfügbar.</string>
+    <string name="rdp_send_saved">Auf dem Computer unter Downloads/Calabi gespeichert: %1$s</string>
+    <string name="rdp_send_download_hint">Eine Datei auswählen und auf Senden tippen, um sie direkt unter Downloads/Calabi auf dem Computer speichern. Vorhandene Dateien bleiben erhalten; gleiche Namen erhalten eine Nummer. Bis zu 100 MiB pro Datei.</string>
+    <string name="rdp_send_preparing">Datei wird vorbereitet…</string>
+    <string name="rdp_send_hide_progress">Fortschritt ausblenden</string>
 </resources>

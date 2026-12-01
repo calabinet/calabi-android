@@ -23,8 +23,8 @@
     <string name="rdp_drag">拖动</string>
     <string name="rdp_tools">工具</string>
     <string name="rdp_shortcuts">常用快捷键</string>
-    <string name="rdp_clipboard">文本剪贴板</string>
-    <string name="rdp_clip_hint">仅点击按钮时传输纯文本。发送后在电脑按 Ctrl+V 粘贴；获取电脑文本后，只有点击“复制到手机”才会覆盖手机剪贴板。</string>
+    <string name="rdp_clipboard">剪贴板</string>
+    <string name="rdp_clip_hint">远程桌面处于前台时，文字剪贴板自动双向共享。粘贴使用共享内容；手机图片和文件请使用“发送”。</string>
     <string name="rdp_clip_text">文本</string>
     <string name="rdp_clip_paste_phone">粘贴手机文本</string>
     <string name="rdp_clip_copy_phone">复制到手机</string>
@@ -88,7 +88,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">放大 Windows 文字和按钮以便手指点击。固定画质在连接时生效，适应显示器模式可实时调整。</string>
-    <string name="rdp_quick_paste">粘贴手机内容</string>
+    <string name="rdp_quick_paste">粘贴</string>
     <string name="rdp_quick_copy_pc">取电脑剪贴板</string>
     <string name="rdp_quick_pasted">已发送并粘贴到电脑。</string>
+    <string name="rdp_clip_choose_image">粘贴图片</string>
+    <string name="rdp_clip_image_invalid">图片无法读取或超出限制：单边最多 8192 像素，解码后最多 32 MiB。</string>
+    <string name="rdp_send">发送</string>
+    <string name="rdp_send_files">发送文件</string>
+    <string name="rdp_send_hint">将图片粘贴到电脑当前输入位置，或将任意文件直接发送到电脑“下载/Calabi”文件夹。</string>
+    <string name="rdp_send_files_disabled">当前连接未启用文件复制。</string>
+    <string name="rdp_send_saved">已保存到电脑“下载/Calabi”：%1$s</string>
+    <string name="rdp_send_download_hint">选择文件并点击“发送”后，直接保存到电脑“下载/Calabi”。已有文件不会覆盖，重名时自动编号。 单个文件最大 100 MiB。</string>
+    <string name="rdp_send_preparing">正在准备文件…</string>
+    <string name="rdp_send_hide_progress">隐藏进度</string>
 </resources>

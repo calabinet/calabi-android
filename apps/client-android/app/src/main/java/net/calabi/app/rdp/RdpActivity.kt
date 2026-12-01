@@ -1,7 +1,6 @@
 package net.calabi.app.rdp
 
 import android.os.Bundle
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -12,11 +11,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,6 +63,7 @@ class RdpActivity : ComponentActivity() {
     private var session: RdpSession? = null
     private var desktopPresentation = false
     private var resumed by mutableStateOf(false)
+    private var clipboardWindowFocused by mutableStateOf(false)
     private var hardwareKeyboard by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +100,7 @@ class RdpActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        clipboardWindowFocused = hasFocus
         if (hasFocus && desktopPresentation) enterFullscreen()
     }
 
@@ -155,8 +159,9 @@ class RdpActivity : ComponentActivity() {
         var controlsVisible by remember { mutableStateOf(false) }
         var confirmDisconnect by remember { mutableStateOf(false) }
         var shortcuts by remember { mutableStateOf(false) }
-        var clipboard by remember { mutableStateOf(false) }
         var fileClipboard by remember { mutableStateOf(false) }
+        var sendMenu by remember { mutableStateOf(false) }
+        var sendFileMime by remember { mutableStateOf<String?>(null) }
         var playAudio by remember { mutableStateOf(false) }
         var allowFileCopy by remember { mutableStateOf(true) }
         var modifiers by remember { mutableStateOf(0) }
@@ -167,7 +172,8 @@ class RdpActivity : ComponentActivity() {
         var statistics by remember { mutableStateOf(false) }
         var hardware by remember { mutableStateOf(displayPrefs.getBoolean("hardware", true) &&
             !(BuildConfig.DEBUG && intent.getBooleanExtra("classic", false))) }
-        var quickClipMode by remember { mutableIntStateOf(0) } // 0=none, 1=send&paste, 2=pullToPhone
+        var quickClipMode by remember { mutableIntStateOf(0) } // 0=none, 1=publish phone content then paste
+        var quickTextPaste by remember { mutableStateOf<RdpClipboardSharing.Paste?>(null) }
         var quickClipRequest by remember { mutableIntStateOf(0) }
         val storageFailed = stringResource(R.string.rdp_credentials_failed)
         val failed = stringResource(R.string.remote_service_failed)
@@ -234,7 +240,9 @@ class RdpActivity : ComponentActivity() {
         }
         fun resolveScale(targetQuality: RdpQuality): Int {
             val dm = resources.displayMetrics
-            return scaleOption.resolve(dm.density, targetQuality, maxOf(dm.widthPixels, dm.heightPixels))
+            val width = if (preferredPortrait) minOf(dm.widthPixels, dm.heightPixels) else maxOf(dm.widthPixels, dm.heightPixels)
+            val height = if (preferredPortrait) maxOf(dm.widthPixels, dm.heightPixels) else minOf(dm.widthPixels, dm.heightPixels)
+            return scaleOption.resolve(dm.density, targetQuality, width, height)
         }
         fun showKeyboard() {
             active?.view?.let { view ->
@@ -289,45 +297,103 @@ class RdpActivity : ComponentActivity() {
             val clipboardReady by running.clipboardReady.collectAsState()
             val clipboardResult by running.clipboardResult.collectAsState()
             val clipboardManager = remember { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
-            fun quickPasteFromPhone() {
-                if (!clipboardReady) {
-                    net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_unavailable))
-                    return
+            val clipboardSharing = remember(running) { RdpClipboardSharing() }
+            var imageJob by remember(running) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            var selectedImage by remember(running) { mutableStateOf<android.net.Uri?>(null) }
+            RdpClipboardSync(running, clipboardManager, clipboardSharing,
+                active = resumed && clipboardWindowFocused && interactive && clipboardReady && !sendMenu && !fileClipboard &&
+                    quickClipMode == 0 && imageJob?.isActive != true && selectedImage == null,
+                canAccess = { resumed && clipboardWindowFocused && running.interactive.value })
+            val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedImage = it }
+            fun choosePhoneImage() {
+                if (!clipboardReady || !interactive || !resumed) return
+                imageJob?.cancel()
+                quickClipMode = 0; quickClipRequest = 0
+                running.cancelClipboard()
+                imagePicker.launch("image/*")
+            }
+            fun sendPhoneImage(uri: android.net.Uri) {
+                imageJob?.cancel()
+                running.cancelClipboard()
+                quickClipMode = 0
+                imageJob = scope.launch {
+                    val image = try {
+                        withContext(Dispatchers.IO) { RdpClipboardImage.read(contentResolver, uri) }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: OutOfMemoryError) {
+                        net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_image_invalid))
+                        return@launch
+                    } catch (_: Exception) {
+                        net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_image_invalid))
+                        return@launch
+                    }
+                    try {
+                        if (resumed && running.interactive.value) {
+                            clipboardSharing.manualOffer()
+                            quickTextPaste = null
+                            quickClipMode = 1
+                            quickClipRequest = running.clipboard(image = image)
+                        }
+                    } finally { image.clear() }
                 }
+            }
+            LaunchedEffect(resumed, interactive, selectedImage) {
+                val uri = selectedImage
+                if (resumed && interactive && uri != null) { selectedImage = null; sendPhoneImage(uri) }
+            }
+            DisposableEffect(running) { onDispose { imageJob?.cancel() } }
+            fun phoneClipboardText(): String? = runCatching {
                 val clip = clipboardManager.primaryClip
                 val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text?.toString() else null
-                if (text.isNullOrEmpty()) {
-                    net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_no_text))
+                text?.let { RdpClipboardText.windows(it) }
+            }.getOrNull()
+            fun pasteOnComputer() {
+                if (!resumed || !clipboardWindowFocused || !interactive || status.first != 1 || quickClipMode != 0) return
+                val paste = clipboardSharing.preparePaste(phoneClipboardText(), running.remoteClipboard.value)
+                if (paste == null) {
+                    running.view?.shortcut(intArrayOf(0x1d), 0x2f)
                     return
                 }
-                val outgoing = runCatching { RdpClipboardText.windows(text) }.getOrNull()
-                if (outgoing == null) {
-                    net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_invalid))
-                    return
-                }
-                quickClipMode = 1
-                quickClipRequest = running.clipboard(outgoing)
-            }
-            fun quickPullFromComputer() {
                 if (!clipboardReady) {
                     net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_unavailable))
                     return
                 }
-                quickClipMode = 2
-                quickClipRequest = running.clipboard()
+                imageJob?.cancel()
+                quickTextPaste = paste
+                quickClipMode = 1
+                quickClipRequest = running.clipboard(paste.text)
+            }
+            fun copyOnComputer() {
+                if (!resumed || !clipboardWindowFocused || !interactive || status.first != 1 || quickClipMode != 0) return
+                imageJob?.cancel()
+                running.cancelClipboard()
+                clipboardSharing.beginRemoteCopy(phoneClipboardText(), running.remoteClipboard.value)
+                running.view?.shortcut(intArrayOf(0x1d), 0x2e)
+            }
+            LaunchedEffect(resumed, clipboardWindowFocused, interactive) {
+                if (!resumed || !clipboardWindowFocused || !interactive) {
+                    if (quickClipMode != 0) running.cancelClipboard()
+                    quickTextPaste = null
+                    quickClipMode = 0; quickClipRequest = 0
+                }
             }
             LaunchedEffect(clipboardResult.id) {
+                if (!resumed || !clipboardWindowFocused || !interactive) {
+                    quickTextPaste = null
+                    quickClipMode = 0; quickClipRequest = 0
+                    return@LaunchedEffect
+                }
                 if (quickClipMode != 0 && clipboardResult.id != 0 && clipboardResult.id == quickClipRequest) {
-                    val mode = quickClipMode
+                    val paste = quickTextPaste
+                    quickTextPaste = null
                     quickClipMode = 0
                     quickClipRequest = 0
                     if (clipboardResult.error == 0) {
-                        if (mode == 1) {
+                        if (paste == null || clipboardSharing.finishPaste(paste, phoneClipboardText(), running.remoteClipboard.value)) {
                             running.view?.shortcut(intArrayOf(0x1d), 0x2f)
-                            net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_quick_pasted))
-                        } else if (mode == 2 && clipboardResult.text != null) {
-                            clipboardManager.setPrimaryClip(ClipData.newPlainText("Calabi", clipboardResult.text))
-                            net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_copied))
+                        } else {
+                            net.calabi.app.ui.toast(this@RdpActivity, getString(R.string.rdp_clip_changed))
                         }
                     } else {
                         val msg = when (clipboardResult.error) {
@@ -341,12 +407,20 @@ class RdpActivity : ComponentActivity() {
                     }
                 }
             }
-            if (running.copyEnabled) RdpFileCopy(running, fileClipboard) { fileClipboard = false }
+            if (running.copyEnabled) RdpFileCopy(running, fileClipboard, sendFileMime,
+                onChooseLaunched = { sendFileMime = null }) { fileClipboard = false; sendFileMime = null }
+            if (sendMenu) RdpSendDialog(
+                imageReady = clipboardReady && interactive && status.first == 1,
+                filesReady = running.copyEnabled && interactive && status.first == 1,
+                onImage = { sendMenu = false; choosePhoneImage() },
+                onFile = { sendMenu = false; sendFileMime = "*/*"; fileClipboard = true },
+                dismiss = { sendMenu = false },
+            )
             LaunchedEffect(resumed) {
-                if (!resumed) { tools = false; help = false; shortcuts = false; clipboard = false; quickClipMode = 0 }
+                if (!resumed) { imageJob?.cancel(); sendMenu = false; tools = false; help = false; shortcuts = false; quickClipMode = 0 }
             }
             LaunchedEffect(interactive) {
-                if (!interactive) { tools = false; shortcuts = false; clipboard = false; modifiers = 0; quickClipMode = 0 }
+                if (!interactive) { imageJob?.cancel(); selectedImage = null; sendMenu = false; sendFileMime = null; tools = false; help = false; shortcuts = false; modifiers = 0; quickClipMode = 0 }
             }
             LaunchedEffect(running, interactive, credentialScope, deviceKey) {
                 val identity = credentialScope
@@ -456,7 +530,7 @@ class RdpActivity : ComponentActivity() {
                 if (RdpSession.terminal(status.first)) Button(onClick = {
                     running.close(); session = null; active = null; pendingSave = null
                     showLogin()
-                    tools = false; shortcuts = false; clipboard = false; help = false
+                    tools = false; shortcuts = false; help = false
                     zoom = 1f; reload++
                 }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.rdp_reconnect)) }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -509,7 +583,8 @@ class RdpActivity : ComponentActivity() {
                 if (!keyboardVisible) {
                     if (controlsVisible) Surface(Modifier.align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter).padding(16.dp).consumeControlTouches(),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = Palette.surface, shadowElevation = 8.dp) {
-                        Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.widthIn(max = (with(LocalDensity.current) { containerWidthPx.toDp() } - 32.dp).coerceAtLeast(48.dp))
+                            .horizontalScroll(rememberScrollState()).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             RdpIconControl(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_keyboard), enabled = interactive && status.first == 1, onClick = {
                                 pendingAutoHide = 0
                                 toggleKeyboard(keyboardVisible) { opening -> autoIme.onManualToggle(opening) }
@@ -521,8 +596,11 @@ class RdpActivity : ComponentActivity() {
                                     displayPrefs.edit().putBoolean("trackpad", trackpad).apply()
                                     android.widget.Toast.makeText(this@RdpActivity, getString(if (trackpad) R.string.rdp_trackpad else R.string.rdp_direct_touch), android.widget.Toast.LENGTH_SHORT).show() })
                             RdpIconControl(R.drawable.ic_copy, stringResource(R.string.rdp_quick_paste),
-                                enabled = interactive && status.first == 1 && clipboardReady,
-                                onClick = ::quickPasteFromPhone)
+                                enabled = interactive && status.first == 1 && quickClipMode == 0,
+                                onClick = ::pasteOnComputer)
+                            RdpIconControl(R.drawable.ic_share, stringResource(R.string.rdp_send),
+                                enabled = interactive && status.first == 1 && (clipboardReady || running.copyEnabled),
+                                onClick = { sendMenu = true })
                             RdpIconControl(R.drawable.ic_rdp_sliders, stringResource(R.string.rdp_tools), onClick = { tools = true })
                             RdpIconControl(R.drawable.ic_chevron_down, stringResource(R.string.mobile_hide_controls), onClick = { controlsVisible = false; modifiers = 0 })
                         }
@@ -544,10 +622,13 @@ class RdpActivity : ComponentActivity() {
                     RdpKeyboardBar(
                         modifiers = modifiers,
                         keyboardVisible = true,
-                        clipboardReady = clipboardReady,
+                        editReady = quickClipMode == 0,
+                        onCopy = ::copyOnComputer,
+                        sendReady = clipboardReady || running.copyEnabled,
                         onToggleModifier = { bit -> modifiers = modifiers xor bit },
                         onPress = { scan -> running.view?.press(scan) },
-                        onPasteFromPhone = ::quickPasteFromPhone,
+                        onPaste = ::pasteOnComputer,
+                        onSend = { sendMenu = true },
                         onHide = {
                             pendingAutoHide = 0
                             autoIme.onManualToggle(false)
@@ -557,7 +638,7 @@ class RdpActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = !tools && !help && !shortcuts && !clipboard && !fileClipboard && !statistics && !confirmDisconnect && !keyboardVisible) {
+            BackHandler(enabled = !tools && !help && !shortcuts && !sendMenu && !fileClipboard && !statistics && !confirmDisconnect && !keyboardVisible) {
                 if (controlsVisible) {
                     modifiers = 0; controlsVisible = false
                 } else {
@@ -578,8 +659,7 @@ class RdpActivity : ComponentActivity() {
                     if (interactive && status.first == 1) {
                         RdpToolGrid(listOfNotNull(
                             RdpToolAction(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_shortcuts)) { tools = false; shortcuts = true },
-                            RdpToolAction(R.drawable.ic_copy, stringResource(R.string.rdp_clipboard)) { tools = false; clipboard = true },
-                            if (running.copyEnabled) RdpToolAction(R.drawable.ic_file, stringResource(R.string.rdp_file_copy)) { tools = false; fileClipboard = true } else null,
+                            RdpToolAction(R.drawable.ic_share, stringResource(R.string.rdp_send)) { tools = false; sendMenu = true },
                             RdpToolAction(R.drawable.ic_rdp_rotate, stringResource(R.string.rdp_rotate_display)) { tools = false; rotateDisplay() },
                         ))
                         if (running.quality == RdpQuality.ADAPTIVE) {
@@ -591,7 +671,8 @@ class RdpActivity : ComponentActivity() {
                                         onClick = {
                                             scaleOption = option
                                             displayPrefs.edit().putInt("scale", option.ordinal).apply()
-                                            running.setScale(resolveScale(running.quality))
+                                            running.setScale(resolveScale(running.quality),
+                                                resources.displayMetrics.density.takeIf { option == RdpScale.AUTO })
                                         },
                                         label = { Text(stringResource(option.title)) },
                                         modifier = Modifier.heightIn(min = 48.dp),
@@ -628,7 +709,6 @@ class RdpActivity : ComponentActivity() {
                 text = { Text(stringResource(R.string.rdp_gestures_hint), modifier = Modifier.verticalScroll(rememberScrollState())) },
                 confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { help = false }) { Text(stringResource(android.R.string.ok)) } })
             if (shortcuts) RdpShortcutDialog(running) { shortcuts = false }
-            if (clipboard) RdpClipboardDialog(running, ::quickPasteFromPhone, ::quickPullFromComputer) { clipboard = false }
             if (statistics) {
                 val graphics by running.graphics.collectAsState()
                 var sample by remember(running) { mutableStateOf(LongArray(0)) }
@@ -743,7 +823,8 @@ class RdpActivity : ComponentActivity() {
                         pendingPort = connectionPort
                         portPrefs.edit().putInt(store.file(identity, target!!.getString("device_key")).name, connectionPort).apply()
                         pendingSave = if (rememberPassword) RdpCredentials(user.trim(), domain.trim(), password) else null
-                        val connection = RdpSession(result.json(), quality, hardware, playAudio, resolveScale(quality))
+                        val connection = RdpSession(result.json(), quality, hardware, playAudio, resolveScale(quality),
+                            resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO })
                         playAudio = false
                         fileClipboard = false
                         session = connection

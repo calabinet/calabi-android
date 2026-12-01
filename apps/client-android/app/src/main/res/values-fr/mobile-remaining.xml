@@ -109,8 +109,8 @@
     <string name="rdp_drag">Glisser</string>
     <string name="rdp_tools">Outils</string>
     <string name="rdp_shortcuts">Raccourcis</string>
-    <string name="rdp_clipboard">Presse-papiers texte</string>
-    <string name="rdp_clip_hint">Le texte brut n’est transféré que par les boutons. Envoyez-le à l’ordinateur, puis utilisez Ctrl+V dessus. Le texte reçu ne remplace le presse-papiers du téléphone qu’après Copier vers le téléphone.</string>
+    <string name="rdp_clipboard">Presse-papiers</string>
+    <string name="rdp_clip_hint">Le texte est partagé automatiquement dans les deux sens lorsque ce bureau distant est au premier plan. Coller utilise le presse-papiers partagé. Utilisez Envoyer pour les images et fichiers du téléphone.</string>
     <string name="rdp_clip_text">Texte</string>
     <string name="rdp_clip_paste_phone">Coller depuis le téléphone</string>
     <string name="rdp_clip_copy_phone">Copier vers le téléphone</string>
@@ -441,7 +441,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Agrandit le texte et les boutons Windows pour faciliter le toucher. S’applique à la connexion ou en direct en mode Adapter à l’écran.</string>
-    <string name="rdp_quick_paste">Coller du mobile</string>
+    <string name="rdp_quick_paste">Coller</string>
     <string name="rdp_quick_copy_pc">Copier du PC</string>
     <string name="rdp_quick_pasted">Envoyé et collé sur l’ordinateur.</string>
+    <string name="rdp_clip_choose_image">Coller une image</string>
+    <string name="rdp_clip_image_invalid">Image illisible ou trop grande (8192 pixels par côté, 32 Mio décodés).</string>
+    <string name="rdp_send">Envoyer</string>
+    <string name="rdp_send_files">Envoyer des fichiers</string>
+    <string name="rdp_send_hint">Collez une image dans la saisie active du PC ou envoyez tout fichier directement dans Téléchargements/Calabi sur le PC.</string>
+    <string name="rdp_send_files_disabled">La copie de fichiers est indisponible pour cette connexion.</string>
+    <string name="rdp_send_saved">Enregistré dans Téléchargements/Calabi sur le PC : %1$s</string>
+    <string name="rdp_send_download_hint">Choisissez un fichier puis appuyez sur Envoyer pour l’enregistrer directement dans Téléchargements/Calabi sur le PC. Les fichiers existants sont conservés ; les noms identiques sont numérotés. Jusqu’à 100 Mio par fichier.</string>
+    <string name="rdp_send_preparing">Préparation du fichier…</string>
+    <string name="rdp_send_hide_progress">Masquer la progression</string>
 </resources>

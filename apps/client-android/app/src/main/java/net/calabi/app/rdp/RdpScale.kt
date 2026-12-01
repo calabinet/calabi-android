@@ -10,16 +10,21 @@ internal enum class RdpScale(val title: Int, val percent: Int) {
     SCALE_150(R.string.rdp_scale_150, 150),
     SCALE_200(R.string.rdp_scale_200, 200);
 
-    fun resolve(density: Float, quality: RdpQuality, maxViewportPx: Int = 0): Int = when {
-        percent in 100..500 -> percent
-        quality == RdpQuality.ECONOMY -> 100
-        quality == RdpQuality.BALANCED -> if (density >= 2.5f) 125 else 100
-        quality == RdpQuality.DETAIL -> if (density >= 2.25f) 150 else 125
-        else -> when {
-            maxViewportPx >= 2100 || density >= 2.75f -> 200
-            density >= 2.0f -> 150
-            else -> 125
+    fun resolve(density: Float, quality: RdpQuality, viewportWidth: Int = 0, viewportHeight: Int = 0): Int {
+        if (percent in 100..500) return percent
+        val preferred = when {
+            quality == RdpQuality.ECONOMY -> 100
+            quality == RdpQuality.BALANCED -> if (density >= 2.5f) 125 else 100
+            quality == RdpQuality.DETAIL -> if (density >= 2.25f) 150 else 125
+            else -> if (density >= 2.0f) 150 else 125
         }
+        val width = if (quality == RdpQuality.ADAPTIVE && viewportWidth > 0) viewportWidth else quality.width
+        val height = if (quality == RdpQuality.ADAPTIVE && viewportHeight > 0) viewportHeight else quality.height
+        // Density alone can turn a wide phone into a 600-DIP-high Windows desktop.
+        // Keep room for desktop application windows and the taskbar where resolution permits.
+        return listOf(200, 150, 125, 100).firstOrNull {
+            it <= preferred && width.toLong() * 100 >= 1024L * it && height.toLong() * 100 >= 800L * it
+        } ?: 100
     }
 
     companion object {

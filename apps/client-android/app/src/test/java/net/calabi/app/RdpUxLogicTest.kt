@@ -11,14 +11,28 @@ import org.junit.Test
 class RdpUxLogicTest {
     @Test fun scaleResolvesComfortablyForPhoneDensities() {
         assertEquals(100, RdpScale.AUTO.resolve(3.0f, RdpQuality.ECONOMY, 2340))
-        assertEquals(125, RdpScale.AUTO.resolve(3.0f, RdpQuality.BALANCED, 2340))
-        assertEquals(150, RdpScale.AUTO.resolve(3.0f, RdpQuality.DETAIL, 2340))
-        assertEquals(200, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 2340))
-        assertEquals(150, RdpScale.AUTO.resolve(2.0f, RdpQuality.ADAPTIVE, 1600))
+        assertEquals(100, RdpScale.AUTO.resolve(3.0f, RdpQuality.BALANCED))
+        assertEquals(125, RdpScale.AUTO.resolve(3.0f, RdpQuality.DETAIL))
+        assertEquals(125, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 2340, 1080))
+        assertEquals(100, RdpScale.AUTO.resolve(2.0f, RdpQuality.ADAPTIVE, 1600, 900))
         assertEquals(175, RdpScale.clampDesktopScale(175))
         assertEquals(100, RdpScale.clampDesktopScale(50))
         assertEquals(500, RdpScale.clampDesktopScale(900))
         assertEquals(150, RdpScale.SCALE_150.resolve(1.0f, RdpQuality.ECONOMY, 800))
+    }
+
+    @Test fun autoScaleLeavesSpaceForDesktopWindowsAcrossRotation() {
+        // The old 200% gave this phone only 1320x600 DIP, including the taskbar.
+        assertEquals(150, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 2640, 1200))
+        assertEquals(100, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 1200, 2640))
+        assertEquals(150, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 3840, 2160))
+        assertEquals(100, RdpScale.AUTO.resolve(3.0f, RdpQuality.ADAPTIVE, 1280, 720))
+        // Explicit user choices are never overridden by the automatic policy.
+        assertEquals(200, RdpScale.SCALE_200.resolve(3.0f, RdpQuality.ADAPTIVE, 1280, 720))
+        for ((w, h) in listOf(2640 to 1200, 2340 to 1080, 1920 to 1080, 1200 to 2640)) {
+            val scale = RdpScale.AUTO.resolve(3f, RdpQuality.ADAPTIVE, w, h)
+            assertTrue(w * 100 / scale >= 1024 && h * 100 / scale >= 800)
+        }
     }
 
     @Test fun deviceScaleFactorMapsToValidRdpValues() {

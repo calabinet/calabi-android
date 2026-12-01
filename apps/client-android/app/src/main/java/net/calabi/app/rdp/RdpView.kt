@@ -103,6 +103,7 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
             if (flags and 0x8000 == 0 && flags and 0x7000 != 0) keyboard.pointerReleased()
         },
         touchOut = { action, id, x, y -> session.touch(action, id, x, y) },
+        mouseOnlyTap = { x, y -> session.captionButtons?.mouseOnly(x, y, viewport.remoteWidth, viewport.remoteHeight, SystemClock.uptimeMillis()) == true },
         changed = { postInvalidateOnAnimation(); onZoomChanged?.invoke(viewport.zoom) },
         rightConsumed = { onRightClickConsumed?.invoke() },
         dragConsumed = { onDragConsumed?.invoke() },

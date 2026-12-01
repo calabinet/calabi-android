@@ -109,8 +109,8 @@
     <string name="rdp_drag">Arrastrar</string>
     <string name="rdp_tools">Herramientas</string>
     <string name="rdp_shortcuts">Atajos</string>
-    <string name="rdp_clipboard">Portapapeles de texto</string>
-    <string name="rdp_clip_hint">El texto solo se transfiere al pulsar un botón. Envíalo al equipo y usa Ctrl+V allí. Recibir texto no sobrescribe el portapapeles del teléfono hasta pulsar Copiar al teléfono.</string>
+    <string name="rdp_clipboard">Portapapeles</string>
+    <string name="rdp_clip_hint">El texto se comparte automáticamente en ambos sentidos mientras este escritorio remoto está en primer plano. Pegar usa el portapapeles compartido. Usa Enviar para imágenes y archivos del teléfono.</string>
     <string name="rdp_clip_text">Texto</string>
     <string name="rdp_clip_paste_phone">Pegar desde el teléfono</string>
     <string name="rdp_clip_copy_phone">Copiar al teléfono</string>
@@ -441,7 +441,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Amplía el texto y los botones de Windows para tocarlos mejor. Se aplica al conectar o al instante en Ajustar pantalla.</string>
-    <string name="rdp_quick_paste">Pegar del móvil</string>
+    <string name="rdp_quick_paste">Pegar</string>
     <string name="rdp_quick_copy_pc">Traer del PC</string>
     <string name="rdp_quick_pasted">Enviado y pegado en el equipo.</string>
+    <string name="rdp_clip_choose_image">Pegar imagen</string>
+    <string name="rdp_clip_image_invalid">No se puede leer la imagen o supera el límite (8192 píxeles por lado, 32 MiB decodificados).</string>
+    <string name="rdp_send">Enviar</string>
+    <string name="rdp_send_files">Enviar archivos</string>
+    <string name="rdp_send_hint">Pega una imagen en la entrada actual del ordenador o envía cualquier archivo directamente a Descargas/Calabi en el ordenador.</string>
+    <string name="rdp_send_files_disabled">La copia de archivos no está disponible en esta conexión.</string>
+    <string name="rdp_send_saved">Guardado en Descargas/Calabi del ordenador: %1$s</string>
+    <string name="rdp_send_download_hint">Elige un archivo y pulsa Enviar para guardarlo directamente en Descargas/Calabi del ordenador. Los archivos existentes se conservan; los nombres duplicados reciben un número. Hasta 100 MiB por archivo.</string>
+    <string name="rdp_send_preparing">Preparando archivo…</string>
+    <string name="rdp_send_hide_progress">Ocultar progreso</string>
 </resources>

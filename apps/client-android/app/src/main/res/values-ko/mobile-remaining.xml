@@ -109,8 +109,8 @@
     <string name="rdp_drag">드래그</string>
     <string name="rdp_tools">도구</string>
     <string name="rdp_shortcuts">단축키</string>
-    <string name="rdp_clipboard">텍스트 클립보드</string>
-    <string name="rdp_clip_hint">버튼을 눌러야 일반 텍스트가 전송됩니다. 컴퓨터로 보낸 후 컴퓨터에서 Ctrl+V를 사용하세요. 수신한 텍스트는 휴대폰에 복사를 누르기 전까지 휴대폰 클립보드를 덮어쓰지 않습니다.</string>
+    <string name="rdp_clipboard">클립보드</string>
+    <string name="rdp_clip_hint">원격 데스크톱이 전면에 있는 동안 텍스트 클립보드를 자동으로 양방향 공유합니다. 붙여넣기는 공유 내용을 사용합니다. 휴대폰 이미지와 파일은 보내기를 사용하세요.</string>
     <string name="rdp_clip_text">텍스트</string>
     <string name="rdp_clip_paste_phone">휴대폰에서 붙여넣기</string>
     <string name="rdp_clip_copy_phone">휴대폰에 복사</string>
@@ -433,7 +433,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">손가락으로 누르기 쉽도록 Windows 글자와 버튼을 확대합니다. 연결 시 적용되며 화면 맞춤 모드에서는 즉시 반영됩니다.</string>
-    <string name="rdp_quick_paste">휴대폰 붙여넣기</string>
+    <string name="rdp_quick_paste">붙여넣기</string>
     <string name="rdp_quick_copy_pc">PC 텍스트 가져오기</string>
     <string name="rdp_quick_pasted">컴퓨터로 보내고 붙여넣었습니다.</string>
+    <string name="rdp_clip_choose_image">이미지 붙여넣기</string>
+    <string name="rdp_clip_image_invalid">이미지를 읽을 수 없거나 한도를 초과했습니다(한 변 8192픽셀, 디코딩 후 32 MiB).</string>
+    <string name="rdp_send">보내기</string>
+    <string name="rdp_send_files">파일 보내기</string>
+    <string name="rdp_send_hint">이미지를 컴퓨터의 현재 입력 위치에 붙여넣거나 모든 종류의 파일을 컴퓨터의 다운로드/Calabi 폴더로 바로 보냅니다.</string>
+    <string name="rdp_send_files_disabled">이 연결에서는 파일 복사를 사용할 수 없습니다.</string>
+    <string name="rdp_send_saved">컴퓨터의 다운로드/Calabi에 저장됨: %1$s</string>
+    <string name="rdp_send_download_hint">파일을 선택하고 보내기를 누르면 컴퓨터의 다운로드/Calabi에 바로 저장됩니다. 기존 파일은 유지되며 이름이 같으면 번호가 붙습니다. 파일당 최대 100 MiB입니다.</string>
+    <string name="rdp_send_preparing">파일 준비 중…</string>
+    <string name="rdp_send_hide_progress">진행 상황 숨기기</string>
 </resources>

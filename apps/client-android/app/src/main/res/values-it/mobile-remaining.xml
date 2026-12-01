@@ -109,8 +109,8 @@
     <string name="rdp_drag">Trascina</string>
     <string name="rdp_tools">Strumenti</string>
     <string name="rdp_shortcuts">Scorciatoie</string>
-    <string name="rdp_clipboard">Appunti di testo</string>
-    <string name="rdp_clip_hint">Il testo semplice viene trasferito solo premendo un pulsante. Invialo al computer, poi usa Ctrl+V. Il testo ricevuto non sostituisce gli appunti del telefono finché non premi Copia sul telefono.</string>
+    <string name="rdp_clipboard">Appunti</string>
+    <string name="rdp_clip_hint">Il testo viene condiviso automaticamente in entrambe le direzioni mentre questo desktop remoto è in primo piano. Incolla usa gli appunti condivisi. Usa Invia per immagini e file del telefono.</string>
     <string name="rdp_clip_text">Testo</string>
     <string name="rdp_clip_paste_phone">Incolla dal telefono</string>
     <string name="rdp_clip_copy_phone">Copia sul telefono</string>
@@ -441,7 +441,17 @@
     <string name="rdp_scale_150">150%</string>
     <string name="rdp_scale_200">200%</string>
     <string name="rdp_scale_hint">Ingrandisce testi e pulsanti di Windows per toccarli meglio. Si applica alla connessione o subito in Adatta allo schermo.</string>
-    <string name="rdp_quick_paste">Incolla da telefono</string>
+    <string name="rdp_quick_paste">Incolla</string>
     <string name="rdp_quick_copy_pc">Prendi da PC</string>
     <string name="rdp_quick_pasted">Inviato e incollato sul computer.</string>
+    <string name="rdp_clip_choose_image">Incolla immagine</string>
+    <string name="rdp_clip_image_invalid">Immagine illeggibile o troppo grande (8192 pixel per lato, 32 MiB decodificati).</string>
+    <string name="rdp_send">Invia</string>
+    <string name="rdp_send_files">Invia file</string>
+    <string name="rdp_send_hint">Incolla un’immagine nel campo attivo del computer oppure invia qualsiasi file direttamente in Download/Calabi sul computer.</string>
+    <string name="rdp_send_files_disabled">La copia dei file non è disponibile per questa connessione.</string>
+    <string name="rdp_send_saved">Salvato in Download/Calabi sul computer: %1$s</string>
+    <string name="rdp_send_download_hint">Scegli un file e tocca Invia per salvarlo direttamente in Download/Calabi sul computer. I file esistenti vengono mantenuti; i nomi duplicati ricevono un numero. Fino a 100 MiB per file.</string>
+    <string name="rdp_send_preparing">Preparazione del file…</string>
+    <string name="rdp_send_hide_progress">Nascondi avanzamento</string>
 </resources>

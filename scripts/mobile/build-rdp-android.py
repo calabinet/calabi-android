@@ -142,9 +142,9 @@ def main():
     shutil.copy2(ssl / 'LICENSE.txt', licenses / 'OpenSSL.txt')
     (output.parent / 'build.json').write_text(json.dumps({
         'abi': args.abi, 'ndk': tools['ndk'], 'sources': {name: digest for name, _, digest in SOURCES},
-        'channels': ['cliprdr (manual Unicode text)', 'drdynvc', 'disp',
+        'channels': ['cliprdr (foreground shared Unicode text / manual image to Windows)', 'drdynvc', 'disp',
                      'rdpgfx (AVC420 / AVC444v2 / named hardware MediaCodec)', 'rdpdr (no local devices)', 'rdpsnd (OpenSL ES)',
-                     'rdpei (native multi-touch input)'],
+                     'rdpei (native multi-touch input)', 'calime (IME focus / negotiated caption-button geometry)'],
         'mediacodec_patch_sha256': hashlib.sha256((ROOT / 'scripts/mobile/rdp_mediacodec_patch.py').read_bytes()).hexdigest(),
         'mediacodec_surface_sha256': hashlib.sha256((ROOT / 'scripts/mobile/rdp_mediacodec_surface.c.inc').read_bytes()).hexdigest(),
         'avc444_enabled': True,

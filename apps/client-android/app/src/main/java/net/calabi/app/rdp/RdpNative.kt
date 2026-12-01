@@ -28,4 +28,5 @@ internal object RdpNative {
     external fun imeTap(handle: Long, tapId: Int, normX: Int, normY: Int): Boolean
     external fun blit(handle: Long, bitmap: android.graphics.Bitmap): Boolean
     external fun clipboard(handle: Long, command: Int, text: String?, requestId: Int): Boolean
+    external fun clipboardImage(handle: Long, dib: ByteArray, png: ByteArray?, requestId: Int): Boolean
 }

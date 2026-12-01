@@ -292,27 +292,35 @@ fun LabeledField(
 }
 
 @Composable
+private fun UpdateDot(modifier: Modifier = Modifier) {
+    Box(modifier.size(8.dp).background(Palette.danger, CircleShape))
+}
+
+@Composable
 private fun BottomNavIcon(icon: Int, tint: Color, pendingCount: Int, showDot: Boolean = false) {
-    BadgedBox(badge = {
-        if (pendingCount > 0) {
-            val description = pluralStringResource(R.plurals.files_notification_count, pendingCount, pendingCount)
-            Badge(
-                modifier = Modifier.widthIn(min = 16.dp).heightIn(min = 16.dp)
-                    .clearAndSetSemantics { contentDescription = description },
-                containerColor = Palette.danger,
-                contentColor = Color.White,
-            ) {
-                Text(if (pendingCount > 99) "99+" else pendingCount.toString(),
-                    fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    // Match the navigation pill's frame so the update dot stays inside it.
+    Box(Modifier.size(width = 52.dp, height = 26.dp), contentAlignment = Alignment.Center) {
+        if (pendingCount == 0) {
+            Glyph(icon, tint, 20.dp)
+            if (showDot) UpdateDot(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
+        } else {
+            BadgedBox(badge = {
+                if (pendingCount > 0) {
+                    val description = pluralStringResource(R.plurals.files_notification_count, pendingCount, pendingCount)
+                    Badge(
+                        modifier = Modifier.widthIn(min = 16.dp).heightIn(min = 16.dp)
+                            .clearAndSetSemantics { contentDescription = description },
+                        containerColor = Palette.danger,
+                        contentColor = Color.White,
+                    ) {
+                        Text(if (pendingCount > 99) "99+" else pendingCount.toString(),
+                            fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }) {
+                Glyph(icon, tint, 20.dp)
             }
-        } else if (showDot) {
-            Badge(
-                modifier = Modifier.size(8.dp),
-                containerColor = Palette.danger,
-            )
         }
-    }) {
-        Glyph(icon, tint, 20.dp)
     }
 }
 
@@ -361,7 +369,7 @@ fun BottomNav(tab: Int, pendingIncomingFileCount: Int, hasSettingsBadge: Boolean
                     .selectable(selected = tab == index, onClick = { onTab(index) }, role = Role.Tab)
                     .padding(horizontal = 4.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Box(Modifier.background(if (tab == index) Palette.accentSoft else Color.Transparent, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 3.dp)) {
+                    Box(Modifier.background(if (tab == index) Palette.accentSoft else Color.Transparent, RoundedCornerShape(16.dp))) {
                         BottomNavIcon(
                             icon,
                             if (tab == index) Palette.accent else Palette.muted,
@@ -565,12 +573,9 @@ fun PageHeading(title: String, modifier: Modifier = Modifier, onBack: (() -> Uni
 fun IconLinkRow(title: String, hint: String, @DrawableRes icon: Int, showBadge: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BadgedBox(badge = {
-            if (showBadge) {
-                Badge(modifier = Modifier.size(8.dp), containerColor = Palette.danger)
-            }
-        }) {
-            Box(Modifier.size(40.dp).background(Palette.accentSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Glyph(icon, Palette.accent) }
+        Box(Modifier.size(40.dp).background(Palette.accentSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Glyph(icon, Palette.accent)
+            if (showBadge) UpdateDot(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = Styles.rowTitle)

@@ -46,6 +46,8 @@ internal fun RdpIconControl(
     enabled: Boolean = true,
     selected: Boolean? = null,
     tint: Color = Palette.ink,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -55,7 +57,8 @@ internal fun RdpIconControl(
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-                onLongClick = { android.widget.Toast.makeText(context, label, android.widget.Toast.LENGTH_SHORT).show() },
+                onLongClick = onLongClick ?: { android.widget.Toast.makeText(context, label, android.widget.Toast.LENGTH_SHORT).show() },
+                onLongClickLabel = longClickLabel,
             )
             .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier),
         contentAlignment = Alignment.Center,
@@ -148,13 +151,17 @@ internal fun RdpFloatingHandle(
 
 /** Compact single-row scrollable toolbar shown directly above the soft keyboard or modifier bar. */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun RdpKeyboardBar(
     modifiers: Int,
     keyboardVisible: Boolean,
-    clipboardReady: Boolean,
+    editReady: Boolean,
+    sendReady: Boolean,
     onToggleModifier: (Int) -> Unit,
     onPress: (Int) -> Unit,
-    onPasteFromPhone: () -> Unit,
+    onCopy: () -> Unit,
+    onPaste: () -> Unit,
+    onSend: () -> Unit,
     onHide: () -> Unit,
 ) {
     Row(
@@ -211,17 +218,30 @@ internal fun RdpKeyboardBar(
                     }
                 }
             }
-            if (clipboardReady) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Palette.surface,
-                    modifier = Modifier
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onPasteFromPhone),
-                ) {
+            Surface(shape = RoundedCornerShape(8.dp), color = Palette.surface,
+                modifier = Modifier.height(34.dp).clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = editReady, role = Role.Button, onClick = onCopy)) {
+                Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(android.R.string.copy), fontSize = 12.sp, color = if (editReady) Palette.accent else Palette.muted)
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Palette.surface,
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = editReady, role = Role.Button, onClick = onPaste),
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(android.R.string.paste), fontSize = 12.sp, color = if (editReady) Palette.accent else Palette.muted)
+                }
+            }
+            if (sendReady) {
+                Surface(shape = RoundedCornerShape(8.dp), color = Palette.surface,
+                    modifier = Modifier.height(34.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSend)) {
                     Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.rdp_quick_paste), fontSize = 12.sp, color = Palette.accent)
+                        Text(stringResource(R.string.rdp_send), fontSize = 12.sp, color = Palette.accent)
                     }
                 }
             }
