@@ -138,7 +138,7 @@
     <string name="rdp_clear_credentials">Effacer les identifiants</string>
     <string name="rdp_credentials_failed">Impossible de lire ou de mettre à jour les identifiants enregistrés. Saisissez-les à nouveau ou essayez de les oublier.</string>
     <string name="rdp_wait_network">Réseau indisponible. Attente d’une connexion (60 secondes maximum)…</string>
-    <string name="rdp_repairing">Connexion interrompue. Reconnexion sécurisée (60 secondes maximum)…</string>
+    <string name="rdp_repairing">Connexion interrompue. Reconnexion sécurisée (3 minutes maximum)…</string>
     <string name="rdp_repair_timeout">Impossible de rétablir la connexion sous 60 secondes. Vérifiez le réseau et reconnectez-vous.</string>
     <string name="rdp_quality">Qualité d’image</string>
     <string name="rdp_quality_economy">Économie de données</string>
@@ -188,6 +188,8 @@
     <string name="settings_org_hint">Choisissez le réseau maillé d’organisation que ce téléphone rejoint.</string>
     <string name="settings_org_personal">Personnel</string>
     <string name="settings_device_name">Nom de l’appareil</string>
+    <string name="settings_device_public_key_copy">Copier la clé publique de l’appareil</string>
+    <string name="settings_device_public_key_copied">Clé publique de l’appareil copiée</string>
     <string name="settings_block_incoming">Bloquer les connexions entrantes</string>
     <string name="settings_block_incoming_hint">Aucun appareil du réseau maillé ne peut ouvrir de connexion vers ce téléphone, quelles que soient les règles d’accès. Les connexions lancées par le téléphone fonctionnent toujours.</string>
     <string name="settings_connect_on_boot">Connecter après redémarrage</string>

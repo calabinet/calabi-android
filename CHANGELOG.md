@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.5.0 — 2026-12-05
+
+- **Added** — Device public keys are registered and proved automatically on platform sign-in, with administrator recovery for a replaced key.
+- **Fixed** — Returning to a remote desktop session from the background restores the keyboard toolbar in the correct position.
+- **Fixed** — Remote desktop disconnects no longer briefly flash stale content, and connection details no longer crash in the affected state.
+- **Changed** — Remote desktop sessions can retry a direct connection in place and reconnect more reliably after backgrounding.
+- **Fixed** — Remote Windows UAC interaction and transferred file timestamps are handled more reliably with an upgraded Windows host.
+- **Changed** — Bundles Calabi core 2.13.0.
+
+Install over the existing official app to retain identity, account and settings. The package remains net.calabi.app with the established signing certificate; the version code is 3005000.
+
 ## 3.4.0 — 2026-11-30
 
 - **Added:** Foreground remote desktop sessions share text clipboards in both directions, including text copied in another phone app when returning to the session.

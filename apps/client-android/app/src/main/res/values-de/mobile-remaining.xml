@@ -138,7 +138,7 @@
     <string name="rdp_clear_credentials">Zugangsdaten löschen</string>
     <string name="rdp_credentials_failed">Gespeicherte Zugangsdaten konnten nicht gelesen oder aktualisiert werden. Erneut eingeben oder gespeicherte Daten löschen.</string>
     <string name="rdp_wait_network">Netzwerk nicht verfügbar. Warte auf Verbindung (bis zu 60 Sekunden)…</string>
-    <string name="rdp_repairing">Verbindung unterbrochen. Sichere Wiederverbindung (bis zu 60 Sekunden)…</string>
+    <string name="rdp_repairing">Verbindung unterbrochen. Sichere Wiederverbindung (bis zu 3 Minuten)…</string>
     <string name="rdp_repair_timeout">Verbindung nicht innerhalb von 60 Sekunden wiederhergestellt. Netzwerk prüfen und neu verbinden.</string>
     <string name="rdp_quality">Bildqualität</string>
     <string name="rdp_quality_economy">Datensparend</string>
@@ -188,6 +188,8 @@
     <string name="settings_org_hint">Wählen, welchem Organisations-Mesh dieses Telefon beitritt.</string>
     <string name="settings_org_personal">Persönlich</string>
     <string name="settings_device_name">Gerätename</string>
+    <string name="settings_device_public_key_copy">Öffentlichen Geräteschlüssel kopieren</string>
+    <string name="settings_device_public_key_copied">Öffentlicher Geräteschlüssel kopiert</string>
     <string name="settings_block_incoming">Eingehende Verbindungen blockieren</string>
     <string name="settings_block_incoming_hint">Niemand im Mesh kann dieses Telefon verbinden, unabhängig von den Zugriffsregeln. Vom Telefon gestartete Verbindungen funktionieren weiterhin.</string>
     <string name="settings_connect_on_boot">Nach Neustart verbinden</string>

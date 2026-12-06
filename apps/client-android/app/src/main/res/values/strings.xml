@@ -53,6 +53,8 @@
     <string name="settings_org_hint">Choose which organization\'s mesh this phone joins.</string>
     <string name="settings_org_personal">Personal</string>
     <string name="settings_device_name">Device name</string>
+    <string name="settings_device_public_key_copy">Copy device public key</string>
+    <string name="settings_device_public_key_copied">Device public key copied</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_save_failed">Could not save</string>

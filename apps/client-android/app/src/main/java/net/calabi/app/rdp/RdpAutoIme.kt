@@ -24,6 +24,7 @@ internal data class RdpImeFocus(
         const val FLAG_HAS_CARET = 1 shl 2
         const val FLAG_HAS_BOUNDS = 1 shl 3
         const val FLAG_POINTER_IN_INPUT = 1 shl 4
+        const val FLAG_SECURE_DESKTOP = 1 shl 5
         private const val NORM_MAX = 65535f
     }
 
@@ -31,6 +32,7 @@ internal data class RdpImeFocus(
     val hasBounds: Boolean get() = (flags and FLAG_HAS_BOUNDS) != 0 && rightNorm > leftNorm && bottomNorm > topNorm
     val hasGeometry: Boolean get() = hasCaretPos || hasBounds
     val pointerInInput: Boolean get() = (flags and FLAG_POINTER_IN_INPUT) != 0
+    val secureDesktop: Boolean get() = (flags and FLAG_SECURE_DESKTOP) != 0
 
     private fun scaleX(norm: Int, remoteW: Int): Float =
         (norm.coerceIn(0, 65535) / NORM_MAX) * maxOf(0, remoteW - 1)
@@ -156,6 +158,9 @@ internal class RdpAutoImeController(
         nowMs: Long = 0L,
     ): Action {
         lastEditing = focus.editing
+        if (focus.secureDesktop) {
+            armedTapId = 0
+        }
         if (focus.editing) {
             if (!enabled || hardwareKeyboard || keyboardVisible) {
                 armedTapId = 0
@@ -251,4 +256,12 @@ internal class RdpAutoImeController(
         armedTapId = 0
         tapAtMs = 0L
     }
+}
+
+internal object RdpTouchPolicy {
+    fun useNativeTouch(touchReady: Boolean, imeFocus: RdpImeFocus): Boolean =
+        touchReady && !imeFocus.secureDesktop
+
+    fun isSecureDesktop(touchSuspended: Boolean, imeFocus: RdpImeFocus): Boolean =
+        touchSuspended || imeFocus.secureDesktop
 }

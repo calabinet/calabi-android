@@ -258,6 +258,7 @@ void calabi_gfx_disconnected(rdpContext* context, const ChannelDisconnectedEvent
     g->channel->MapSurfaceToWindow = g->map_surface_to_window;
     g->channel->MapSurfaceToScaledWindow = g->map_surface_to_scaled_window;
     if (context->gdi) { gdi_graphics_pipeline_uninit(context->gdi, g->channel); context->gdi->inGfxFrame = FALSE; }
+    atomic_store(&g->avc, 0);
     g->channel = NULL;
 }
 

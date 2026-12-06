@@ -21,7 +21,7 @@ internal object RdpNative {
     external fun stats(handle: Long): LongArray
     external fun stop(handle: Long)
     external fun foreground(handle: Long, foreground: Boolean)
-    external fun network(handle: Long, available: Boolean, changed: Boolean)
+    external fun network(handle: Long, available: Boolean, changed: Boolean, paused: Boolean = false)
     external fun destroy(handle: Long)
     external fun input(handle: Long, kind: Int, flags: Int, x: Int, y: Int): Boolean
     external fun touch(handle: Long, action: Int, pointerId: Int, x: Int, y: Int): Boolean

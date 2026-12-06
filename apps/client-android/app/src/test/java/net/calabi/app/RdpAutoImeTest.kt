@@ -5,6 +5,7 @@ import net.calabi.app.rdp.RdpAutoImeController
 import net.calabi.app.rdp.RdpAutoImeController.Action
 import net.calabi.app.rdp.RdpHardwareKeyboard
 import net.calabi.app.rdp.RdpImeFocus
+import net.calabi.app.rdp.RdpTouchPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -177,5 +178,28 @@ class RdpAutoImeTest {
         c.onKeyboardVisibilityChanged(false)
         assertEquals(0, c.onUserTap(nowMs = 2000L))
         assertEquals(Action.CANCEL_HIDE, c.onRemoteFocus(focusEvent(seq = 2, pointerInInput = true, tapAck = 1), nowMs = 2100L))
+    }
+
+    @Test
+    fun secureDesktopFlagDisablesNativeTouchAndClearsArmedTap() {
+        val normal = RdpImeFocus(editing = false, flags = 0)
+        val secure = RdpImeFocus(editing = false, flags = RdpImeFocus.FLAG_SECURE_DESKTOP, seq = 3)
+        assertFalse(normal.secureDesktop)
+        assertTrue(secure.secureDesktop)
+
+        assertTrue(RdpTouchPolicy.useNativeTouch(touchReady = true, imeFocus = normal))
+        assertFalse(RdpTouchPolicy.useNativeTouch(touchReady = true, imeFocus = secure))
+        assertFalse(RdpTouchPolicy.useNativeTouch(touchReady = false, imeFocus = normal))
+        assertFalse(RdpTouchPolicy.isSecureDesktop(touchSuspended = false, imeFocus = normal))
+        assertTrue(RdpTouchPolicy.isSecureDesktop(touchSuspended = true, imeFocus = normal))
+        assertTrue(RdpTouchPolicy.isSecureDesktop(touchSuspended = false, imeFocus = secure))
+
+        // Entering secure desktop clears any pending armed tap so dismissing UAC never pops up IME on the underlying input.
+        val c = RdpAutoImeController(enabled = true, hardwareKeyboard = false)
+        val tapId = c.onUserTap(nowMs = 1000L)
+        assertTrue(tapId > 0)
+        assertEquals(Action.NONE, c.onRemoteFocus(secure, nowMs = 1040L))
+        assertEquals(Action.CANCEL_HIDE, c.onRemoteFocus(focusEvent(seq = 4, pointerInInput = true, tapAck = tapId), nowMs = 1120L))
+        assertFalse(c.autoOpened)
     }
 }

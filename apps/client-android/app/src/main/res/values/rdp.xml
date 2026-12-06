@@ -52,7 +52,7 @@
     <string name="rdp_clear_credentials">Clear credentials</string>
     <string name="rdp_credentials_failed">Saved credentials could not be read or updated. Please enter them again or try forgetting them.</string>
     <string name="rdp_wait_network">Network unavailable. Waiting for a connection (up to 60 seconds)…</string>
-    <string name="rdp_repairing">Connection interrupted. Reconnecting securely (up to 60 seconds)…</string>
+    <string name="rdp_repairing">Connection interrupted. Reconnecting securely (up to 3 minutes)…</string>
     <string name="rdp_repair_timeout">Could not restore the connection within 60 seconds. Check the network and reconnect.</string>
     <string name="rdp_quality">Picture quality</string>
     <string name="rdp_quality_economy">Data saver</string>

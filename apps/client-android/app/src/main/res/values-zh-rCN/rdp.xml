@@ -52,7 +52,7 @@
     <string name="rdp_clear_credentials">清除凭据</string>
     <string name="rdp_credentials_failed">无法读取或更新已保存的凭据，请重新输入或尝试忘记凭据。</string>
     <string name="rdp_wait_network">网络不可用，正在等待网络恢复（最多 60 秒）…</string>
-    <string name="rdp_repairing">连接中断，正在安全重连（最多 60 秒）…</string>
+    <string name="rdp_repairing">连接中断，正在安全重连（最多 3 分钟）…</string>
     <string name="rdp_repair_timeout">60 秒内未能恢复连接，请检查网络后重新连接。</string>
     <string name="rdp_quality">画质</string>
     <string name="rdp_quality_economy">省流</string>

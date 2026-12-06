@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,6 +64,7 @@ class RdpActivity : ComponentActivity() {
     private var session: RdpSession? = null
     private var desktopPresentation = false
     private var resumed by mutableStateOf(false)
+    private var closing by mutableStateOf(false)
     private var clipboardWindowFocused by mutableStateOf(false)
     private var hardwareKeyboard by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +75,7 @@ class RdpActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        current.get()?.takeIf { it !== this }?.let { it.session?.close(); it.finish() }
+        current.get()?.takeIf { it !== this }?.let { it.closing = true; it.session?.close(); it.finish() }
         current = java.lang.ref.WeakReference(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { CalabiTheme { Screen(intent.getStringExtra("overlay").orEmpty()) } }
@@ -113,11 +115,11 @@ class RdpActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); resumed = true; hardwareKeyboard = RdpHardwareKeyboard.isConnected(this); session?.foreground() }
     override fun onPause() {
         resumed = false
-        if (isFinishing) session?.close() else session?.background()
+        if (isFinishing) { closing = true; session?.close() } else session?.background()
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(window.decorView.windowToken, 0)
         super.onPause()
     }
-    override fun onDestroy() { session?.close(); session = null; super.onDestroy() }
+    override fun onDestroy() { closing = true; session?.close(); session = null; super.onDestroy() }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     @Composable private fun Screen(overlay: String) {
@@ -163,6 +165,8 @@ class RdpActivity : ComponentActivity() {
         var sendMenu by remember { mutableStateOf(false) }
         var sendFileMime by remember { mutableStateOf<String?>(null) }
         var playAudio by remember { mutableStateOf(false) }
+        var lastPlayAudio by remember { mutableStateOf(false) }
+        var reconnecting by remember { mutableStateOf(false) }
         var allowFileCopy by remember { mutableStateOf(true) }
         var modifiers by remember { mutableStateOf(0) }
         var originalSize by remember { mutableStateOf(false) }
@@ -267,6 +271,72 @@ class RdpActivity : ComponentActivity() {
                     ime.hideSoftInputFromWindow(view.windowToken, 0)
                 } else {
                     ime.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }
+        fun returnToLogin(current: RdpSession) {
+            current.close(); session = null; active = null; pendingSave = null
+            showLogin()
+            tools = false; shortcuts = false; help = false
+            zoom = 1f; reload++
+        }
+        fun directReconnect(current: RdpSession) {
+            if (reconnecting || closing) return
+            val currentState = current.state.value
+            val identity = credentialScope
+            val key = target?.optString("device_key").orEmpty()
+            val port = pendingPort
+            if (!RdpErrors.canDirectReconnect(currentState.first, currentState.second) ||
+                identity == null || key.isBlank()
+            ) {
+                returnToLogin(current)
+                return
+            }
+            reconnecting = true
+            scope.launch {
+                try {
+                    val state = CoreClient.call("GET", "/v1/state")
+                    val currentIdentity = if (state.ok) RdpCredentialStore.scope(state.json(), BuildConfig.BFF_URL) else null
+                    val meshConnected = state.ok && state.json().optBoolean("connected")
+                    val credentials = if (meshConnected && currentIdentity == identity) {
+                        withContext(Dispatchers.IO) { runCatching { store.load(identity, key, port) }.getOrNull() }
+                    } else null
+                    if (closing) return@launch
+                    if (!meshConnected || currentIdentity != identity || credentials == null) {
+                        returnToLogin(current)
+                        return@launch
+                    }
+                    current.close()
+                    val prepared = CoreClient.call(
+                        "POST",
+                        "/v1/remote/rdp/prepare",
+                        JSONObject().put("device_key", key).put("port", port).put("copy_files", allowFileCopy),
+                    )
+                    if (closing) {
+                        if (prepared.ok) CoreClient.call("POST", "/v1/remote/rdp/close", JSONObject().put("token", prepared.json().getString("token")))
+                        return@launch
+                    }
+                    if (!prepared.ok) {
+                        returnToLogin(current)
+                        return@launch
+                    }
+                    val afterIdentity = RdpCredentialStore.scope(CoreClient.call("GET", "/v1/state").json(), BuildConfig.BFF_URL)
+                    if (afterIdentity != identity) {
+                        CoreClient.call("POST", "/v1/remote/rdp/close", JSONObject().put("token", prepared.json().getString("token")))
+                        returnToLogin(current)
+                        return@launch
+                    }
+                    val next = RdpSession(
+                        prepared.json(), quality, hardware, lastPlayAudio, resolveScale(quality),
+                        resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO },
+                    )
+                    fileClipboard = false; tools = false; shortcuts = false; help = false; zoom = 1f
+                    session = next
+                    active = next
+                    next.start(credentials.user, credentials.domain, credentials.password)
+                    if (!resumed) next.background()
+                } finally {
+                    reconnecting = false
                 }
             }
         }
@@ -443,7 +513,7 @@ class RdpActivity : ComponentActivity() {
                     }
                 }
             }
-            LaunchedEffect(status.first) {
+            LaunchedEffect(running, status.first) {
                 if (status.first == 1) {
                     if (!desktopPresentation) {
                         desktopPresentation = true
@@ -477,20 +547,52 @@ class RdpActivity : ComponentActivity() {
             // Android 10 (API 29) suppresses WindowInsets.ime when FLAG_FULLSCREEN is set;
             // fall back to getWindowVisibleDisplayFrame so the keyboard bar and IME focus still work.
             var legacyImePx by remember { mutableIntStateOf(0) }
-            DisposableEffect(window.decorView) {
+            var legacyImeVisible by remember { mutableStateOf(false) }
+            val contentView = LocalView.current
+            DisposableEffect(contentView, resumed, clipboardWindowFocused) {
                 val decor = window.decorView
                 val rect = android.graphics.Rect()
-                val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
-                    decor.getWindowVisibleDisplayFrame(rect)
-                    val covered = (decor.height - rect.bottom).coerceAtLeast(0)
-                    legacyImePx = if (decor.height > 0 && covered > decor.height * 0.15f) covered else 0
+                val decorLocation = IntArray(2)
+                val contentLocation = IntArray(2)
+                fun updateImeOverlap() {
+                    legacyImePx = if (resumed && clipboardWindowFocused && contentView.isShown) {
+                        decor.getWindowVisibleDisplayFrame(rect)
+                        decor.getLocationOnScreen(decorLocation)
+                        contentView.getLocationOnScreen(contentLocation)
+                        // A resized content area needs no padding but the helper bar must
+                        // still stay visible while the keyboard covers the window below it.
+                        legacyImeVisible = RdpImeLayout.legacyBottomPadding(
+                            decorLocation[1], decor.height,
+                            decorLocation[1] + decor.height, rect.bottom,
+                        ) > 0
+                        RdpImeLayout.legacyBottomPadding(
+                            decorLocation[1], decor.height,
+                            contentLocation[1] + contentView.height, rect.bottom,
+                        )
+                    } else { legacyImeVisible = false; 0 }
                 }
-                decor.viewTreeObserver.addOnGlobalLayoutListener(listener)
-                onDispose { decor.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+                // Focus/fullscreen restoration can change the visible frame without a global
+                // layout callback. Sample after layout on each draw, including the first return.
+                val observer = contentView.viewTreeObserver
+                val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+                    updateImeOverlap()
+                    true
+                }
+                observer.addOnPreDrawListener(listener)
+                val refresh = Runnable {
+                    androidx.core.view.ViewCompat.requestApplyInsets(contentView)
+                    updateImeOverlap()
+                }
+                contentView.post(refresh)
+                updateImeOverlap()
+                onDispose {
+                    contentView.removeCallbacks(refresh)
+                    if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+                }
             }
             val insetImePx = WindowInsets.ime.getBottom(density)
             val fallbackImePadding = with(density) { if (insetImePx == 0) legacyImePx.toDp() else 0.dp }
-            val keyboardVisible = insetImePx > 0 || legacyImePx > 0
+            val keyboardVisible = insetImePx > 0 || legacyImeVisible
             LaunchedEffect(keyboardVisible) {
                 autoIme.onKeyboardVisibilityChanged(keyboardVisible)
                 if (!keyboardVisible) modifiers = 0
@@ -516,26 +618,32 @@ class RdpActivity : ComponentActivity() {
             LaunchedEffect(autoKeyboard) {
                 applyAutoIme(autoIme.onEnabledChanged(autoKeyboard))
             }
+            val showStatusOverlay = !closing && (reconnecting || status.first != 1)
             Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().imePadding().padding(bottom = fallbackImePadding)) {
-                if (status.first != 1) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RdpIconControl(R.drawable.ic_chevron_left, stringResource(R.string.back), tint = Color.White, onClick = { confirmDisconnect = true })
+                if (showStatusOverlay) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RdpIconControl(R.drawable.ic_chevron_left, stringResource(R.string.back), tint = Color.White, onClick = {
+                        if (!reconnecting && RdpSession.terminal(status.first)) {
+                            closing = true; running.close(); finish()
+                        } else {
+                            confirmDisconnect = true
+                        }
+                    })
                     Text(target?.optString("name").orEmpty().ifBlank { overlay } + ":" + running.port, color = Color.White,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
-                if (credentialMessage.isNotEmpty()) InlineNotice(credentialMessage, tone = NoticeTone.Error, onDark = true, modifier = Modifier.padding(horizontal = 12.dp))
-                if (status.first != 1) InlineNotice(
-                    stringResource(if (status.first == 0) R.string.rdp_connecting else if (status.first == 6) { if (status.second == "offline") R.string.rdp_wait_network else R.string.rdp_repairing } else RdpErrors.session(status.first, status.second)),
-                    tone = if (RdpSession.terminal(status.first)) NoticeTone.Error else NoticeTone.Info, onDark = true, modifier = Modifier.padding(8.dp),
+                if (!closing && credentialMessage.isNotEmpty()) InlineNotice(credentialMessage, tone = NoticeTone.Error, onDark = true, modifier = Modifier.padding(horizontal = 12.dp))
+                if (showStatusOverlay) InlineNotice(
+                    stringResource(if (reconnecting || status.first == 0) R.string.rdp_connecting else if (status.first == 6) { if (status.second == "offline") R.string.rdp_wait_network else R.string.rdp_repairing } else RdpErrors.session(status.first, status.second)),
+                    tone = if (!reconnecting && RdpSession.terminal(status.first)) NoticeTone.Error else NoticeTone.Info, onDark = true, modifier = Modifier.padding(8.dp),
                 )
-                if (RdpSession.terminal(status.first)) Button(onClick = {
-                    running.close(); session = null; active = null; pendingSave = null
-                    showLogin()
-                    tools = false; shortcuts = false; help = false
-                    zoom = 1f; reload++
-                }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.rdp_reconnect)) }
+                if (!closing && !reconnecting && RdpSession.terminal(status.first)) Button(
+                    onClick = { directReconnect(running) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) { Text(stringResource(R.string.rdp_reconnect)) }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val containerWidthPx = constraints.maxWidth.toFloat()
                 val containerHeightPx = constraints.maxHeight.toFloat()
+                key(running) {
                 AndroidView(factory = { context -> RdpView(context, running).also { view ->
                     view.onZoomChanged = { zoom = it; originalSize = view.viewport.originalSize }
                     view.onModifiersChanged = { modifiers = it }
@@ -543,7 +651,7 @@ class RdpActivity : ComponentActivity() {
                     view.onPrimaryTap = { rx, ry ->
                         val w = view.viewport.remoteWidth
                         val h = view.viewport.remoteHeight
-                        if (w > 1 && h > 1) {
+                        if (w > 1 && h > 1 && !RdpTouchPolicy.isSecureDesktop(running.touchSuspended.value, running.imeFocus.value)) {
                             val tapId = autoIme.onUserTap(nowMs = android.os.SystemClock.uptimeMillis())
                             if (tapId != 0) {
                                 val normX = ((rx / (w - 1)) * 65535f).toInt().coerceIn(0, 65535)
@@ -557,9 +665,10 @@ class RdpActivity : ComponentActivity() {
                     view.interactive = interactive && status.first == 1
                     view.modifiers = modifiers
                     view.trackpadMode = trackpad
-                    view.nativeTouchMode = touchReady
+                    view.nativeTouchMode = RdpTouchPolicy.useNativeTouch(touchReady, imeFocus)
                 },
                     modifier = Modifier.fillMaxSize())
+                }
                 if (!keyboardVisible && (zoom > 1.001f || originalSize)) {
                     Surface(
                         modifier = Modifier
@@ -702,43 +811,14 @@ class RdpActivity : ComponentActivity() {
             if (confirmDisconnect) AlertDialog(onDismissRequest = { confirmDisconnect = false },
                 title = { Text(stringResource(R.string.mobile_disconnect_title)) },
                 text = { Text(stringResource(R.string.mobile_disconnect_body), modifier = Modifier.verticalScroll(rememberScrollState())) },
-                confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { running.close(); finish() }) { Text(stringResource(R.string.rdp_disconnect), color = Palette.danger) } },
+                confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { closing = true; confirmDisconnect = false; running.close(); finish() }) { Text(stringResource(R.string.rdp_disconnect), color = Palette.danger) } },
                 dismissButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { confirmDisconnect = false }) { Text(stringResource(R.string.settings_cancel)) } })
             if (help) AlertDialog(onDismissRequest = { help = false },
                 title = { Text(stringResource(R.string.rdp_gestures)) },
                 text = { Text(stringResource(R.string.rdp_gestures_hint), modifier = Modifier.verticalScroll(rememberScrollState())) },
                 confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { help = false }) { Text(stringResource(android.R.string.ok)) } })
             if (shortcuts) RdpShortcutDialog(running) { shortcuts = false }
-            if (statistics) {
-                val graphics by running.graphics.collectAsState()
-                var sample by remember(running) { mutableStateOf(LongArray(0)) }
-                var rates by remember(running) { mutableStateOf<RdpRates?>(null) }
-                LaunchedEffect(running) {
-                    while (true) {
-                        val next = running.statistics()
-                        rates = RdpRates.between(sample, next)
-                        sample = next
-                        delay(1000)
-                    }
-                }
-                AlertDialog(onDismissRequest = { statistics = false },
-                    title = { Text(stringResource(R.string.rdp_statistics)) },
-                    text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text(stringResource(running.quality.title))
-                        rates?.let {
-                            Text(stringResource(R.string.rdp_statistics_rates, it.framesPerSecond, it.megabitsPerSecond))
-                        }
-                        if (sample.size >= 8) Text(stringResource(R.string.rdp_statistics_value,
-                            sample[0], sample[1], sample[7] / 1000))
-                        Text(stringResource(when (graphics) {
-                            1 -> R.string.rdp_graphics_gfx
-                            2 -> R.string.rdp_graphics_hardware
-                            3 -> R.string.rdp_graphics_fallback
-                            else -> R.string.rdp_graphics_classic
-                        }), style = MaterialTheme.typography.bodySmall)
-                    } },
-                    confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { statistics = false }) { Text(stringResource(android.R.string.ok)) } })
-            }
+            if (statistics) RdpStatisticsDialog(running) { statistics = false }
         } else {
             Column(Modifier.fillMaxSize().background(Palette.ground).safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -823,6 +903,7 @@ class RdpActivity : ComponentActivity() {
                         pendingPort = connectionPort
                         portPrefs.edit().putInt(store.file(identity, target!!.getString("device_key")).name, connectionPort).apply()
                         pendingSave = if (rememberPassword) RdpCredentials(user.trim(), domain.trim(), password) else null
+                        lastPlayAudio = playAudio
                         val connection = RdpSession(result.json(), quality, hardware, playAudio, resolveScale(quality),
                             resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO })
                         playAudio = false
@@ -878,5 +959,51 @@ class RdpActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @Composable
+    private fun RdpStatisticsDialog(running: RdpSession, onDismiss: () -> Unit) {
+        val graphics by running.graphics.collectAsState()
+        var sample by remember(running) { mutableStateOf(LongArray(0)) }
+        var rates by remember(running) { mutableStateOf<RdpRates?>(null) }
+        LaunchedEffect(running) {
+            while (true) {
+                val next = running.statistics()
+                rates = RdpRates.between(sample, next)
+                sample = next
+                delay(1000)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.rdp_statistics)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(running.quality.title))
+                    rates?.let {
+                        Text(stringResource(R.string.rdp_statistics_rates, it.framesPerSecond, it.megabitsPerSecond))
+                    }
+                    if (sample.size >= 8) Text(
+                        stringResource(R.string.rdp_statistics_value, sample[0], sample[1], sample[7] / 1000),
+                    )
+                    Text(
+                        stringResource(
+                            when (graphics) {
+                                1 -> R.string.rdp_graphics_gfx
+                                2 -> R.string.rdp_graphics_hardware
+                                3 -> R.string.rdp_graphics_fallback
+                                else -> R.string.rdp_graphics_classic
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = onDismiss) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
     }
 }

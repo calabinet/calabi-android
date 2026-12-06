@@ -26,4 +26,10 @@ internal object RdpErrors {
             else -> R.string.rdp_session_ended
         }
     }
+
+    /** True when the user can retry directly with saved credentials instead of editing login fields. */
+    fun canDirectReconnect(state: Int, message: String): Boolean {
+        val reason = session(state, message)
+        return reason != R.string.rdp_auth_failed && reason != R.string.rdp_account_restricted
+    }
 }

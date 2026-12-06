@@ -28,7 +28,7 @@ internal class RdpSession(
     private var viewportWidth = 0
     private var viewportHeight = 0
     companion object {
-        const val BACKGROUND_TIMEOUT_MS = 60_000L
+        const val REPAIR_TIMEOUT_MS = 180_000L
         fun terminal(code: Int) = code >= 2 && code != 6
     }
     private val lock = Any()
@@ -45,9 +45,8 @@ internal class RdpSession(
     private var networks: RdpNetworks? = null
     private var recovering = false
     private var recoveryAt = -1L
-    private val repairExpire = Runnable { if (recovering && !closed) close(9) }
+    private val repairExpire = Runnable { if (recovering && foreground && !closed) close(9) }
     private val connectExpire = Runnable { if (!closed && mutableState.value.first == 0) close(10) }
-    private var backgroundAt = -1L
     private var visibilityGeneration = 0L
     private var transportGeneration = 0L
     private val mutableInteractive = MutableStateFlow(false)
@@ -57,6 +56,8 @@ internal class RdpSession(
     @Keep fun onNativeGraphics(mode: Int) { main.post { if (!closed) mutableGraphics.value = mode } }
     private val mutableTouchReady = MutableStateFlow(false)
     val touchReady = mutableTouchReady.asStateFlow()
+    private val mutableTouchSuspended = MutableStateFlow(false)
+    val touchSuspended = mutableTouchSuspended.asStateFlow()
     var captionButtons: RdpCaptionButtons? = null; private set
     @Keep fun onNativeCaption(width: Int, height: Int, ml: Int, mt: Int, mr: Int, mb: Int, cl: Int, ct: Int, cr: Int, cb: Int) {
         main.post {
@@ -65,7 +66,14 @@ internal class RdpSession(
                 else null
         }
     }
-    @Keep fun onNativeTouch(ready: Boolean) { main.post { if (!closed) mutableTouchReady.value = ready } }
+    @Keep fun onNativeTouch(ready: Boolean, suspended: Boolean) {
+        main.post {
+            if (!closed) {
+                mutableTouchReady.value = ready
+                mutableTouchSuspended.value = suspended
+            }
+        }
+    }
     private val mutableImeFocus = MutableStateFlow(RdpImeFocus())
     val imeFocus = mutableImeFocus.asStateFlow()
     @Keep fun onNativeImeFocus(
@@ -86,7 +94,6 @@ internal class RdpSession(
             }
         }
     }
-    private val expire = Runnable { if (!foreground && !closed) close(4) }
     private val mutableState = MutableStateFlow(0 to "")
     val state = mutableState.asStateFlow()
     private val clipboardIds = AtomicInteger()
@@ -120,7 +127,7 @@ internal class RdpSession(
                 if (handle != 0L) {
                     if (!RdpNative.configure(handle, quality.ordinal, hardware, audio, initialScale)) { onNativeState(2, "Invalid display configuration"); return@execute }
                     RdpNative.foreground(handle, false)
-                    RdpNative.network(handle, online && foreground, recovering)
+                    RdpNative.network(handle, online && foreground, recovering, !foreground)
                 }
                 if (handle == 0L || !RdpNative.start(handle)) onNativeState(2, "Could not initialize RDP")
             }
@@ -155,16 +162,16 @@ internal class RdpSession(
         recovering = true
         startRepairDeadline()
         visibilityGeneration++; transportGeneration++
-        synchronized(lock) { if (handle != 0L) RdpNative.network(handle, online && foreground, true) }
+        synchronized(lock) { if (handle != 0L) RdpNative.network(handle, online && foreground, true, !foreground) }
         suspendInteraction()
         mutableState.value = 6 to if (available) "repair" else "offline"
         android.util.Log.i("CalabiRdp", "network_repair online=$available")
     }
 
     private fun startRepairDeadline() {
-        if (recoveryAt >= 0) return
+        if (!foreground || recoveryAt >= 0) return
         recoveryAt = SystemClock.elapsedRealtime()
-        main.postDelayed(repairExpire, 60_000)
+        main.postDelayed(repairExpire, REPAIR_TIMEOUT_MS)
     }
 
     private fun suspendInteraction() {
@@ -202,7 +209,7 @@ internal class RdpSession(
                         if (closed || generation != transportGeneration) return@post
                         if (authority < 0) { close(5); return@post }
                         if (authority == 0) { networkChanged(online); return@post }
-                        if (recoveryAt >= 0 && SystemClock.elapsedRealtime() - recoveryAt >= 60_000) { close(9); return@post }
+                        if (recoveryAt >= 0 && SystemClock.elapsedRealtime() - recoveryAt >= REPAIR_TIMEOUT_MS) { close(9); return@post }
                         main.removeCallbacks(repairExpire); recoveryAt = -1L
                         recovering = false; mutableState.value = 1 to message
                         restoreInteraction()
@@ -213,32 +220,29 @@ internal class RdpSession(
         }
     }
 
-    /** Main-thread lifecycle: a retained socket is never an authorization to resume input. */
+    /** Main-thread lifecycle: keep the session alive in background with output/input suppressed; re-verify authority before resuming. */
     fun background() {
         if (closed || !foreground) return
         foreground = false; visibilityGeneration++
-        if (mutableInteractive.value || backgroundAt < 0) backgroundAt = SystemClock.elapsedRealtime()
+        main.removeCallbacks(repairExpire); recoveryAt = -1L
         suspendInteraction()
-        synchronized(lock) { if (handle != 0L) RdpNative.network(handle, false, false) }
-        main.removeCallbacks(expire)
-        main.postDelayed(expire, (BACKGROUND_TIMEOUT_MS - (SystemClock.elapsedRealtime() - backgroundAt)).coerceAtLeast(0))
+        synchronized(lock) { if (handle != 0L) RdpNative.network(handle, false, false, true) }
         android.util.Log.i("CalabiRdp", "background_retained")
     }
 
     fun foreground() {
         if (closed || foreground) return
-        main.removeCallbacks(expire)
-        if (SystemClock.elapsedRealtime() - backgroundAt >= BACKGROUND_TIMEOUT_MS) { close(4); return }
         foreground = true
+        if (recovering) startRepairDeadline()
         val ticket = ++visibilityGeneration
         worker.execute {
             val verified = recoveryAuthorization()
             main.post {
                 if (closed || !foreground || ticket != visibilityGeneration) return@post
-                if (SystemClock.elapsedRealtime() - backgroundAt >= BACKGROUND_TIMEOUT_MS) { close(4); return@post }
                 if (verified < 0) { close(5); return@post }
-                synchronized(lock) { if (handle != 0L) RdpNative.network(handle, online, false) }
+                synchronized(lock) { if (handle != 0L) RdpNative.network(handle, online, false, false) }
                 if (verified == 0) { networkChanged(online); return@post }
+                if (recovering) startRepairDeadline()
                 restoreInteraction()
                 android.util.Log.i("CalabiRdp", "foreground_restored")
             }
@@ -369,12 +373,12 @@ internal class RdpSession(
             if (current != 0L) RdpNative.stop(current)
             current
         }
-        main.removeCallbacks(expire)
         main.removeCallbacks(repairExpire)
         main.removeCallbacks(connectExpire)
         networks?.close(); networks = null
         mutableInteractive.value = false
         mutableTouchReady.value = false
+        mutableTouchSuspended.value = false
         captionButtons = null
         mutableImeFocus.value = RdpImeFocus()
         mutableState.value = code to message

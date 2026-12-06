@@ -415,6 +415,13 @@ fun FileTransfersScreen(initialPeer: String?, shared: List<Uri>, onShareTaken: (
 }
 
 private fun fileBytes(n: Long): String = when { n >= 1L shl 30 -> "%.2f GiB".format(n.toDouble() / (1L shl 30)); n >= 1L shl 20 -> "%.1f MiB".format(n.toDouble() / (1L shl 20)); n >= 1024 -> "%.1f KiB".format(n / 1024.0); else -> "$n B" }
+internal fun formatTransferTime(unixMs: Long, nowMs: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
+    if (unixMs <= 0L) return ""
+    val nowCal = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMs }
+    val cal = java.util.Calendar.getInstance(zone).apply { timeInMillis = unixMs }
+    val pattern = if (cal.get(java.util.Calendar.YEAR) == nowCal.get(java.util.Calendar.YEAR)) "MM-dd HH:mm" else "yyyy-MM-dd HH:mm"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { timeZone = zone }.format(cal.time)
+}
 @Composable
 private fun PeerReceptionStatus(receiving: Boolean) {
     if (receiving) {
@@ -459,7 +466,11 @@ private fun TransferRecord(file: JSONObject, state: String, error: String, metri
             Box(Modifier.size(40.dp).background(Palette.sunken, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_file, Palette.muted) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(file.optString("name").ifBlank { stringResource(R.string.files_preparing) }, style = Styles.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(fileState(displayState), style = Styles.hint)
+                val ts = file.optLong("completed_unix_ms").takeIf { it > 0L }
+                    ?: file.optLong("created_unix_ms").takeIf { it > 0L }
+                    ?: metrics.optLong("created_unix_ms")
+                val formattedTime = formatTransferTime(ts)
+                Text(if (formattedTime.isNotEmpty()) "${fileState(displayState)} · $formattedTime" else fileState(displayState), style = Styles.hint)
             }
         }
         if (opening) {

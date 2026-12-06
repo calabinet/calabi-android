@@ -52,6 +52,8 @@
     <string name="settings_org_hint">选择这部手机加入哪个组织的组网。</string>
     <string name="settings_org_personal">个人空间</string>
     <string name="settings_device_name">设备名</string>
+    <string name="settings_device_public_key_copy">复制设备公钥</string>
+    <string name="settings_device_public_key_copied">已复制设备公钥</string>
     <string name="settings_save">保存</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_save_failed">保存失败</string>

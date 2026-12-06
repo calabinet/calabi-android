@@ -182,7 +182,7 @@ internal class RdpGestures(
     private fun click(right: Boolean, x: Float, y: Float) {
         if (if (trackpad) !prepareCursor() else viewport.remote(x, y) == null) return
         val button = if (right) 0x2000 else 0x1000
-        if (captionMouseGesture) emit(0x0800, x, y)
+        if (!trackpad) emit(0x0800, x, y)
         emit(0x8000 or button, x, y); emit(button, x, y)
         if (rightClick) { rightClick = false; rightConsumed() }
     }
@@ -339,6 +339,7 @@ internal class RdpGestures(
                     if (longPressFired) return true
                     if (pressed == 0 && moved && (!trackpad || dragArmed || doubleTap)) {
                         pressed = if (rightClick) 0x2000 else 0x1000
+                        if (!trackpad) emit(0x0800, startX, startY)
                         emit(0x8000 or pressed, startX, startY)
                     }
                     if (trackpad && moved && viewport.pixelScale > 0) {

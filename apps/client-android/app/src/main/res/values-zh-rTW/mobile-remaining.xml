@@ -138,7 +138,7 @@
     <string name="rdp_clear_credentials">清除認證資訊</string>
     <string name="rdp_credentials_failed">無法讀取或更新已儲存的認證資訊，請重新輸入或嘗試忘記認證資訊。</string>
     <string name="rdp_wait_network">網路不可用，正在等待網路恢復（最多 60 秒）…</string>
-    <string name="rdp_repairing">連線中斷，正在安全重連（最多 60 秒）…</string>
+    <string name="rdp_repairing">連線中斷，正在安全重連（最多 3 分鐘）…</string>
     <string name="rdp_repair_timeout">60 秒內未能恢復連線，請檢查網路後重新連線。</string>
     <string name="rdp_quality">畫質</string>
     <string name="rdp_quality_economy">省流</string>
@@ -188,6 +188,8 @@
     <string name="settings_org_hint">選擇這部手機加入哪個組織的組網。</string>
     <string name="settings_org_personal">個人空間</string>
     <string name="settings_device_name">裝置名</string>
+    <string name="settings_device_public_key_copy">複製裝置公鑰</string>
+    <string name="settings_device_public_key_copied">已複製裝置公鑰</string>
     <string name="settings_block_incoming">拒絕所有入站連線</string>
     <string name="settings_block_incoming_hint">組網裡沒有人能連到這臺手機，不管存取規則允許什么。這臺手機主動發起的連線照常。</string>
     <string name="settings_connect_on_boot">開機自動連線</string>

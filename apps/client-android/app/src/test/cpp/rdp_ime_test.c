@@ -4,6 +4,9 @@
 #include <stdio.h>
 
 static int ime_calls, caption_calls;
+static BOOL last_editing;
+static int last_flags, last_ack;
+static uint32_t last_seq;
 static int caps_writes;
 static UINT VCAPITYPE write_caps(void* init, DWORD open, void* data, ULONG length, void* user) {
     (void)init; (void)open;
@@ -16,8 +19,8 @@ static UINT VCAPITYPE write_caps(void* init, DWORD open, void* data, ULONG lengt
 static uint16_t last_geometry[10];
 static void ime(void* user, BOOL editing, int flags, int ack, uint32_t seq,
                 int cx, int cy, int l, int t, int r, int b) {
-    (void)user;(void)flags;(void)cx;(void)cy;(void)l;(void)t;(void)r;(void)b;
-    assert(editing && ack == 9 && seq == 7);ime_calls++;
+    (void)user;(void)cx;(void)cy;(void)l;(void)t;(void)r;(void)b;
+    last_editing=editing;last_flags=flags;last_ack=ack;last_seq=seq;ime_calls++;
 }
 static void caption(void* user, const uint16_t* geometry) {
     (void)user;caption_calls++;memcpy(last_geometry,geometry,sizeof(last_geometry));
@@ -33,11 +36,15 @@ int main(void) {
     calabi_ime_event(&channel,1,CHANNEL_EVENT_DATA_RECEIVED,p,13,40,CHANNEL_FLAG_FIRST);
     assert(!ime_calls && !caption_calls);
     calabi_ime_event(&channel,1,CHANNEL_EVENT_DATA_RECEIVED,p+13,27,40,CHANNEL_FLAG_LAST);
-    assert(ime_calls==1 && caption_calls==1 && !memcmp(last_geometry,expected,sizeof(expected)));
+    assert(ime_calls==1 && caption_calls==1 && last_editing && last_ack==9 && last_seq==7 && !memcmp(last_geometry,expected,sizeof(expected)));
+    // Non-editing secure-desktop flag (bit 5) passes through on v3 packets.
+    BYTE sec[40]={3,0,0x20,0,0,0,0,8};
+    calabi_ime_event(&channel,1,CHANNEL_EVENT_DATA_RECEIVED,sec,40,40,CHANNEL_FLAG_FIRST|CHANNEL_FLAG_LAST);
+    assert(ime_calls==2 && !last_editing && last_flags==0x20 && last_seq==8);
     // Legacy server packets clear optional hotspots without losing IME behavior.
     p[0]=2;
     calabi_ime_event(&channel,1,CHANNEL_EVENT_DATA_RECEIVED,p,20,20,CHANNEL_FLAG_FIRST|CHANNEL_FLAG_LAST);
-    assert(ime_calls==2 && caption_calls==2);
+    assert(ime_calls==3 && caption_calls==3 && last_editing && last_ack==9 && last_seq==7);
     assert(caps_writes==1); // Late monitor's first v2 reply starts negotiation.
     for(size_t i=0;i<10;i++) assert(last_geometry[i]==0);
     calabi_ime_event(&channel,1,CHANNEL_EVENT_DATA_RECEIVED,p,20,20,CHANNEL_FLAG_FIRST|CHANNEL_FLAG_LAST);

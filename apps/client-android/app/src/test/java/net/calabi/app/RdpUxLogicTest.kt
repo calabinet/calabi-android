@@ -1,10 +1,12 @@
 package net.calabi.app
 
+import net.calabi.app.rdp.RdpErrors
 import net.calabi.app.rdp.RdpPointerMath
 import net.calabi.app.rdp.RdpQuality
 import net.calabi.app.rdp.RdpScale
 import net.calabi.app.rdp.RdpViewportMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -106,5 +108,17 @@ class RdpUxLogicTest {
             anchorFraction = 0.5f,
         )
         assertEquals(0f, panMiddle, 0.01f)
+    }
+
+    @Test fun directReconnectSkipsAuthAndRestrictedErrorsOnly() {
+        assertFalse(RdpErrors.canDirectReconnect(2, "RDP 0x00020009"))
+        assertFalse(RdpErrors.canDirectReconnect(2, "RDP 0x00020014"))
+        assertFalse(RdpErrors.canDirectReconnect(2, "RDP 0x0002000a"))
+        assertFalse(RdpErrors.canDirectReconnect(2, "RDP 0x00020016"))
+        assertTrue(RdpErrors.canDirectReconnect(2, "RDP 0x0002000c"))
+        assertTrue(RdpErrors.canDirectReconnect(9, ""))
+        assertTrue(RdpErrors.canDirectReconnect(10, ""))
+        assertTrue(RdpErrors.canDirectReconnect(5, ""))
+        assertTrue(RdpErrors.canDirectReconnect(3, ""))
     }
 }

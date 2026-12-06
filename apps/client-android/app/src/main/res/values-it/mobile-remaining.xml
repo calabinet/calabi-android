@@ -138,7 +138,7 @@
     <string name="rdp_clear_credentials">Cancella credenziali</string>
     <string name="rdp_credentials_failed">Impossibile leggere o aggiornare le credenziali salvate. Inseriscile di nuovo o prova a dimenticarle.</string>
     <string name="rdp_wait_network">Rete non disponibile. In attesa di connessione (fino a 60 secondi)…</string>
-    <string name="rdp_repairing">Connessione interrotta. Riconnessione sicura (fino a 60 secondi)…</string>
+    <string name="rdp_repairing">Connessione interrotta. Riconnessione sicura (fino a 3 minuti)…</string>
     <string name="rdp_repair_timeout">Impossibile ripristinare la connessione entro 60 secondi. Controlla la rete e riconnettiti.</string>
     <string name="rdp_quality">Qualità immagine</string>
     <string name="rdp_quality_economy">Risparmio dati</string>
@@ -188,6 +188,8 @@
     <string name="settings_org_hint">Scegli la mesh dell’organizzazione a cui unire questo telefono.</string>
     <string name="settings_org_personal">Personale</string>
     <string name="settings_device_name">Nome dispositivo</string>
+    <string name="settings_device_public_key_copy">Copia chiave pubblica del dispositivo</string>
+    <string name="settings_device_public_key_copied">Chiave pubblica del dispositivo copiata</string>
     <string name="settings_block_incoming">Blocca le connessioni in entrata</string>
     <string name="settings_block_incoming_hint">Nessuno nella mesh può aprire connessioni verso questo telefono, indipendentemente dalle regole di accesso. Le connessioni avviate dal telefono continuano a funzionare.</string>
     <string name="settings_connect_on_boot">Connetti dopo il riavvio</string>

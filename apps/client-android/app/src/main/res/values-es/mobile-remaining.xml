@@ -138,7 +138,7 @@
     <string name="rdp_clear_credentials">Borrar credenciales</string>
     <string name="rdp_credentials_failed">No se pudieron leer o actualizar las credenciales. Introdúcelas otra vez o intenta olvidarlas.</string>
     <string name="rdp_wait_network">Red no disponible. Esperando conexión (hasta 60 segundos)…</string>
-    <string name="rdp_repairing">Conexión interrumpida. Reconectando de forma segura (hasta 60 segundos)…</string>
+    <string name="rdp_repairing">Conexión interrumpida. Reconectando de forma segura (hasta 3 minutos)…</string>
     <string name="rdp_repair_timeout">No se pudo restaurar la conexión en 60 segundos. Comprueba la red y reconecta.</string>
     <string name="rdp_quality">Calidad de imagen</string>
     <string name="rdp_quality_economy">Ahorro de datos</string>
@@ -188,6 +188,8 @@
     <string name="settings_org_hint">Elige la organización cuya malla usará este teléfono.</string>
     <string name="settings_org_personal">Personal</string>
     <string name="settings_device_name">Nombre del dispositivo</string>
+    <string name="settings_device_public_key_copy">Copiar clave pública del dispositivo</string>
+    <string name="settings_device_public_key_copied">Clave pública del dispositivo copiada</string>
     <string name="settings_block_incoming">Bloquear conexiones entrantes</string>
     <string name="settings_block_incoming_hint">Nadie en la malla puede iniciar conexiones a este teléfono, independientemente de las reglas de acceso. Las conexiones que inicie el teléfono siguen funcionando.</string>
     <string name="settings_connect_on_boot">Conectar tras reiniciar</string>

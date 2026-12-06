@@ -62,7 +62,7 @@ typedef struct Session {
     atomic_bool stopped;
     atomic_bool foreground;
     atomic_bool release_pending;
-    atomic_bool network_ready, repair_requested;
+    atomic_bool network_ready, repair_requested, app_paused;
     BOOL subscribed;
     BOOL awaiting_frame;
     BOOL repairing_connection;
@@ -72,6 +72,7 @@ typedef struct Session {
     BOOL adaptive_display;
     DispClientContext* display;
     RdpeiClientContext* touch;
+    BOOL touch_suspended;
     BOOL touch_active[MAX_TOUCH_CONTACTS];
     INT32 touch_external_id[MAX_TOUCH_CONTACTS];
     INT32 touch_last_x[MAX_TOUCH_CONTACTS];
@@ -133,11 +134,40 @@ static UINT32 device_scale_for(UINT32 desktop_scale) {
     if (desktop_scale <= 150) return 140;
     return 180;
 }
-static void touch_notify(Session* s, BOOL ready) {
-    if (!s->worker_env || !s->touch_cb) return;
-    __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "rdpei_ready=%d", ready ? 1 : 0);
-    (*s->worker_env)->CallVoidMethod(s->worker_env, s->callback, s->touch_cb, ready ? JNI_TRUE : JNI_FALSE);
-    if ((*s->worker_env)->ExceptionCheck(s->worker_env)) { (*s->worker_env)->ExceptionClear(s->worker_env); atomic_store(&s->stopped, TRUE); }
+static void touch_notify(Session* s, BOOL ready, BOOL suspended) {
+    if (!s || atomic_load(&s->stopped) || !s->touch_cb) return;
+    JNIEnv* env = thread_jni_env(s->vm);
+    if (!env) return;
+    __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "rdpei_ready=%d suspended=%d", ready ? 1 : 0, suspended ? 1 : 0);
+    (*env)->CallVoidMethod(env, s->callback, s->touch_cb, ready ? JNI_TRUE : JNI_FALSE, suspended ? JNI_TRUE : JNI_FALSE);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); atomic_store(&s->stopped, TRUE); }
+}
+static UINT rdpei_suspend_touch(RdpeiClientContext* context) {
+    Session* s = context ? (Session*)context->custom : NULL;
+    if (!s) return CHANNEL_RC_OK;
+    BOOL notify = FALSE;
+    pthread_mutex_lock(&s->lock);
+    if (s->touch == context && !s->touch_suspended) {
+        s->touch_suspended = TRUE;
+        memset(s->touch_active, 0, sizeof(s->touch_active));
+        notify = TRUE;
+    }
+    pthread_mutex_unlock(&s->lock);
+    if (notify) touch_notify(s, FALSE, TRUE);
+    return CHANNEL_RC_OK;
+}
+static UINT rdpei_resume_touch(RdpeiClientContext* context) {
+    Session* s = context ? (Session*)context->custom : NULL;
+    if (!s) return CHANNEL_RC_OK;
+    BOOL notify = FALSE;
+    pthread_mutex_lock(&s->lock);
+    if (s->touch == context && s->touch_suspended) {
+        s->touch_suspended = FALSE;
+        notify = TRUE;
+    }
+    pthread_mutex_unlock(&s->lock);
+    if (notify) touch_notify(s, TRUE, FALSE);
+    return CHANNEL_RC_OK;
 }
 static void ime_focus_notify(void* user, BOOL editing, int flags, int tap_ack, uint32_t seq,
                              int caret_x, int caret_y,
@@ -203,9 +233,13 @@ static void channel_connected(void* context, const ChannelConnectedEventArgs* ar
         Session* s = session_of(context);
         pthread_mutex_lock(&s->lock);
         s->touch = args->pInterface;
+        s->touch->custom = s;
+        s->touch->SuspendTouch = rdpei_suspend_touch;
+        s->touch->ResumeTouch = rdpei_resume_touch;
+        s->touch_suspended = FALSE;
         memset(s->touch_active, 0, sizeof(s->touch_active));
         pthread_mutex_unlock(&s->lock);
-        touch_notify(s, TRUE);
+        touch_notify(s, TRUE, FALSE);
     }
     calabi_gfx_connected(context, args);
 }
@@ -226,12 +260,16 @@ static void channel_disconnected(void* context, const ChannelDisconnectedEventAr
         BOOL notified = FALSE;
         pthread_mutex_lock(&s->lock);
         if (s->touch == args->pInterface) {
+            s->touch->SuspendTouch = NULL;
+            s->touch->ResumeTouch = NULL;
+            s->touch->custom = NULL;
             s->touch = NULL;
+            s->touch_suspended = FALSE;
             memset(s->touch_active, 0, sizeof(s->touch_active));
             notified = TRUE;
         }
         pthread_mutex_unlock(&s->lock);
-        if (notified) touch_notify(s, FALSE);
+        if (notified) touch_notify(s, FALSE, FALSE);
     }
     calabi_gfx_disconnected(context, args);
 }
@@ -312,14 +350,21 @@ static void poll_display(Session* s) {
     layout.DesktopScaleFactor = desktop_scale;
     layout.DeviceScaleFactor = device_scale;
     s->display_sent_at = now;
-    const UINT result = s->display->SendMonitorLayout(s->display, 1, &layout);
+    DispClientContext* display = s->display;
+    pthread_mutex_unlock(&s->lock);
+    const UINT result = display->SendMonitorLayout(display, 1, &layout);
     __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "display_layout=%ux%u scale=%u/%u result=%u", width, height, desktop_scale, device_scale, result);
     if (result == CHANNEL_RC_OK) {
-        s->display_width = width;
-        s->display_height = height;
-        s->display_scale = desktop_scale;
-        s->display_scale_dirty = FALSE;
+        pthread_mutex_lock(&s->lock);
+        if (s->display == display) {
+            s->display_width = width;
+            s->display_height = height;
+            s->display_scale = desktop_scale;
+            s->display_scale_dirty = FALSE;
+        }
+        pthread_mutex_unlock(&s->lock);
     }
+    return;
 done:
     pthread_mutex_unlock(&s->lock);
 }
@@ -507,7 +552,7 @@ static int find_touch_slot(Session* s, INT32 external_id, BOOL allocate) {
 
 static BOOL send_rdpei_touch(Session* s, int action, INT32 external_id, INT32 x, INT32 y) {
     pthread_mutex_lock(&s->lock);
-    RdpeiClientContext* touch = s->touch;
+    RdpeiClientContext* touch = s->touch_suspended ? NULL : s->touch;
     pthread_mutex_unlock(&s->lock);
     if (!touch) return TRUE;
     INT32 contact_id = 0;
@@ -644,8 +689,8 @@ static SSIZE_T counted_read(rdpTransport* transport, BYTE* buffer, size_t size) 
     return size_read;
 }
 
-static BOOL configure_transport(Session* s) {
-    rdpContext* context = s->rdp->context;
+static BOOL configure_transport(Session* s, freerdp* rdp) {
+    rdpContext* context = rdp->context;
     const rdpTransportIo* defaults = freerdp_get_io_callbacks(context);
     if (!defaults || !defaults->ReadBytes) return FALSE;
     rdpTransportIo io = *defaults;
@@ -657,29 +702,62 @@ static BOOL configure_transport(Session* s) {
 
 // Rebuild only the local graphics attempt; all connection settings (including
 // credentials) stay in native memory and every new TLS socket is verified again.
+// Never hold s->lock across freerdp_disconnect: channel disconnect callbacks
+// re-acquire s->lock and RdpNative_stop acquires it on the UI thread.
 static BOOL rebuild_classic(Session* s) {
     pthread_mutex_lock(&s->lock);
-    if (s->rdp) {
-        freerdp_disconnect(s->rdp);
-        if (s->rdp->context && s->rdp->context->gdi) gdi_free(s->rdp);
-        if (s->rdp->context) freerdp_context_free(s->rdp);
-        freerdp_free(s->rdp);
-    }
-    s->rdp = NULL; s->subscribed = FALSE; s->graphics.channel = NULL;
-    s->touch = NULL; memset(s->touch_active, 0, sizeof(s->touch_active));
-    s->graphics.enabled = FALSE; atomic_store(&s->graphics.failed, FALSE);
-    s->certificate_verified = s->certificate_rejected = 0;
-    BOOL ok = !atomic_load(&s->stopped) && (s->rdp = freerdp_new()) &&
-        (s->rdp->ContextSize = sizeof(Context), freerdp_context_new(s->rdp));
-    if (ok) {
-        ((Context*)s->rdp->context)->session = s;
-        s->rdp->PostConnect = connected; s->rdp->LoadChannels = load_channels; s->rdp->VerifyX509Certificate = verify;
-        ok = freerdp_settings_copy(s->rdp->context->settings, s->initial_settings) &&
-            calabi_gfx_configure(&s->graphics, s->rdp->context->settings, FALSE) &&
-            configure_transport(s);
-    }
+    freerdp* old = s->rdp;
+    s->rdp = NULL;
+    s->display = NULL;
+    s->display_area = 0;
+    s->touch = NULL;
+    s->touch_suspended = FALSE;
+    memset(s->touch_active, 0, sizeof(s->touch_active));
+    s->ime_channel = NULL;
     pthread_mutex_unlock(&s->lock);
-    return ok;
+
+    if (old) {
+        freerdp_disconnect(old);
+        if (old->context && old->context->gdi) gdi_free(old);
+        if (old->context) freerdp_context_free(old);
+        freerdp_free(old);
+    }
+    s->subscribed = FALSE;
+    s->graphics.channel = NULL;
+    s->graphics.enabled = FALSE;
+    atomic_store(&s->graphics.failed, FALSE);
+    s->certificate_verified = s->certificate_rejected = 0;
+    touch_notify(s, FALSE, FALSE);
+
+    if (atomic_load(&s->stopped)) return FALSE;
+    freerdp* next = freerdp_new();
+    BOOL ok = next && (next->ContextSize = sizeof(Context), freerdp_context_new(next));
+    if (ok) {
+        ((Context*)next->context)->session = s;
+        next->PostConnect = connected;
+        next->LoadChannels = load_channels;
+        next->VerifyX509Certificate = verify;
+        ok = freerdp_settings_copy(next->context->settings, s->initial_settings) &&
+            calabi_gfx_configure(&s->graphics, next->context->settings, FALSE) &&
+            configure_transport(s, next);
+    }
+    if (!ok) {
+        if (next) {
+            if (next->context) freerdp_context_free(next);
+            freerdp_free(next);
+        }
+        return FALSE;
+    }
+    pthread_mutex_lock(&s->lock);
+    if (atomic_load(&s->stopped)) {
+        pthread_mutex_unlock(&s->lock);
+        if (next->context) freerdp_context_free(next);
+        freerdp_free(next);
+        return FALSE;
+    }
+    s->rdp = next;
+    pthread_mutex_unlock(&s->lock);
+    return TRUE;
 }
 static void* worker(void* value) {
     Session* s = value;
@@ -730,12 +808,26 @@ static void* worker(void* value) {
             s->graphics.fallback = TRUE;
             atomic_store(&s->foreground, FALSE); atomic_store(&s->release_pending, TRUE);
             state(s, 6, "graphics_fallback"); graphics_notify(s->rdp->context, 3);
-            const uint64_t deadline = GetTickCount64() + 60000;
+            uint64_t deadline = GetTickCount64() + 180000;
+            uint64_t next_check = 0;
             int allowed = 0;
+            BOOL was_paused = FALSE;
             while (!atomic_load(&s->stopped) && GetTickCount64() < deadline) {
-                if (atomic_load(&s->network_ready)) {
+                if (atomic_load(&s->app_paused)) {
+                    was_paused = TRUE;
+                    deadline = GetTickCount64() + 180000;
+                    Sleep(100);
+                    continue;
+                }
+                if (was_paused) {
+                    was_paused = FALSE;
+                    deadline = GetTickCount64() + 180000;
+                    next_check = 0;
+                }
+                if (atomic_load(&s->network_ready) && GetTickCount64() >= next_check) {
                     allowed = authority(s);
                     if (allowed != 0) break;
+                    next_check = GetTickCount64() + 1000;
                 }
                 Sleep(100);
             }
@@ -746,6 +838,7 @@ static void* worker(void* value) {
             __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "graphics_classic_retry=1");
             s->awaiting_frame = TRUE; s->ready_at = 0; s->repairing_connection = TRUE;
             ok = !atomic_load(&s->stopped) && freerdp_connect(s->rdp);
+            if (ok) s->connected_at = GetTickCount64();
             had_connection |= ok;
             continue;
         }
@@ -753,20 +846,44 @@ static void* worker(void* value) {
             freerdp_get_last_error(s->rdp->context), freerdp_error_info(s->rdp), forced, atomic_load(&s->stopped));
         if (!had_connection || !repairable(s, forced)) break;
         atomic_store(&s->foreground, FALSE); atomic_store(&s->release_pending, TRUE);
-        (void)update_visibility(s);
-        pthread_mutex_lock(&s->lock); s->read_pos = s->write_pos; pthread_mutex_unlock(&s->lock);
+        memset(s->keys, 0, sizeof(s->keys));
+        s->buttons = 0; s->unicode_down = 0;
+        s->output_visible = FALSE;
+        pthread_mutex_lock(&s->lock);
+        s->read_pos = s->write_pos;
+        memset(s->touch_active, 0, sizeof(s->touch_active));
+        pthread_mutex_unlock(&s->lock);
         calabi_clip_disconnected(&s->clipboard);
-        state(s, 6, "repair");
-        if (!s->repair_deadline) s->repair_deadline = GetTickCount64() + 60000;
+        if (!s->repair_deadline) {
+            s->repair_deadline = GetTickCount64() + 180000;
+            state(s, 6, "repair");
+        }
         const UINT32 delay = attempts == 0 ? 500 : attempts == 1 ? 2000 : attempts == 2 ? 4000 : 8000;
-        const uint64_t next = GetTickCount64() + delay;
-        while (!atomic_load(&s->stopped) && GetTickCount64() < s->repair_deadline &&
-              (GetTickCount64() < next || !atomic_load(&s->network_ready))) Sleep(100);
+        uint64_t next = GetTickCount64() + delay;
+        int allowed = 0;
+        BOOL was_paused = FALSE;
+        while (!atomic_load(&s->stopped) && GetTickCount64() < s->repair_deadline) {
+            if (atomic_load(&s->app_paused)) {
+                was_paused = TRUE;
+                s->repair_deadline = GetTickCount64() + 180000;
+                Sleep(100);
+                continue;
+            }
+            if (was_paused) {
+                was_paused = FALSE;
+                s->repair_deadline = GetTickCount64() + 180000;
+                next = 0;
+            }
+            if (GetTickCount64() >= next && atomic_load(&s->network_ready)) {
+                allowed = authority(s);
+                if (allowed != 0) break;
+                next = GetTickCount64() + 1000;
+            }
+            Sleep(100);
+        }
         if (atomic_load(&s->stopped)) break;
-        if (GetTickCount64() >= s->repair_deadline) { terminal = 9; break; }
-        const int allowed = authority(s);
         if (allowed < 0) { terminal = 5; break; }
-        if (!allowed) { ok = FALSE; atomic_store(&s->repair_requested, TRUE); continue; }
+        if (allowed == 0) { terminal = 9; break; }
         attempts++;
         atomic_store(&s->repair_requested, FALSE);
         __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "repair_attempt=%u", attempts);
@@ -775,11 +892,15 @@ static void* worker(void* value) {
         // PostConnect may be retained; require new output before enabling input.
         s->awaiting_frame = TRUE; s->ready_at = 0;
         s->repairing_connection = TRUE;
+        atomic_store(&s->graphics.failed, FALSE);
         ok = !atomic_load(&s->stopped) && freerdp_reconnect(s->rdp);
-        if (ok) __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "repair_connected attempt=%u", attempts);
+        if (ok) {
+            s->connected_at = GetTickCount64();
+            __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "repair_connected attempt=%u", attempts);
+        }
     }
     atomic_store(&s->foreground, FALSE); atomic_store(&s->release_pending, TRUE);
-    if (ok) (void)update_visibility(s);
+    if (ok && !atomic_load(&s->stopped)) (void)update_visibility(s);
     UINT32 error = s->rdp && s->rdp->context ? freerdp_get_last_error(s->rdp->context) : FREERDP_ERROR_CONNECT_FAILED;
     if (s->rdp && s->rdp->context) freerdp_disconnect(s->rdp);
     char message[80];
@@ -823,6 +944,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
     atomic_init(&s->foreground, TRUE);
     atomic_init(&s->network_ready, TRUE);
     atomic_init(&s->repair_requested, FALSE);
+    atomic_init(&s->app_paused, FALSE);
     atomic_init(&s->received_bytes, 0);
     s->output_visible = TRUE;
     pthread_mutex_init(&s->lock, NULL);
@@ -838,7 +960,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
     s->clipboard_cb = (*env)->GetMethodID(env, cls, "onNativeClipboard", "(ILjava/lang/String;I)V");
     s->recovery_cb = (*env)->GetMethodID(env, cls, "recoveryAuthorization", "()I");
     s->graphics_cb = (*env)->GetMethodID(env, cls, "onNativeGraphics", "(I)V");
-    s->touch_cb = (*env)->GetMethodID(env, cls, "onNativeTouch", "(Z)V");
+    s->touch_cb = (*env)->GetMethodID(env, cls, "onNativeTouch", "(ZZ)V");
     s->ime_cb = (*env)->GetMethodID(env, cls, "onNativeImeFocus", "(ZIIIIIIIII)V");
     s->caption_cb = (*env)->GetMethodID(env, cls, "onNativeCaption", "(IIIIIIIIII)V");
     (*env)->DeleteLocalRef(env, cls);
@@ -867,7 +989,7 @@ JNIEXPORT jlong JNICALL Java_net_calabi_app_rdp_RdpNative_create(JNIEnv* env, jo
         s->rdp->LoadChannels = load_channels;
         s->rdp->VerifyX509Certificate = verify;
         rdpSettings* settings = s->rdp->context->settings;
-        ok = configure_transport(s) &&
+        ok = configure_transport(s, s->rdp) &&
              freerdp_settings_set_string(settings, FreeRDP_ServerHostname, h) &&
              freerdp_settings_set_uint32(settings, FreeRDP_ServerPort, (UINT32)s->port) &&
              freerdp_settings_set_string(settings, FreeRDP_Username, u) &&
@@ -1013,10 +1135,11 @@ JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_foreground(JNIEnv* env,
     pthread_mutex_unlock(&s->lock);
 }
 
-JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_network(JNIEnv* env, jobject self, jlong handle, jboolean available, jboolean changed) {
+JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_network(JNIEnv* env, jobject self, jlong handle, jboolean available, jboolean changed, jboolean paused) {
     (void)env; (void)self; Session* s = (Session*)(uintptr_t)handle;
     if (!s) return;
     atomic_store(&s->network_ready, available);
+    atomic_store(&s->app_paused, paused);
     if (changed) atomic_store(&s->repair_requested, TRUE);
 }
 

@@ -153,8 +153,20 @@ fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit,
                         ExitChoices(model) { if (page == SettingsPage.Exit) page = SettingsPage.Connection }
                     }
                     SettingsPage.Device -> {
+                        val keyCopied = stringResource(R.string.settings_device_public_key_copied)
                         Group {
                             LinkRow(stringResource(R.string.settings_device_name), model.deviceName) { model.actions.clear(); renaming = true }
+                            if (!model.selfHosted) {
+                                RowDivider()
+                                ActionRow(stringResource(R.string.settings_device_public_key_copy), onClick = {
+                                    model.actions.run(failed, keyCopied, operation = {
+                                        val result = CoreClient.call("GET", "/v1/device/public-key")
+                                        val publicKey = result.json().optString("public_key")
+                                        if (result.ok && publicKey.isNotBlank()) copyToClipboard(context, publicKey)
+                                        result
+                                    })
+                                })
+                            }
                             if (model.replaceable.isNotEmpty()) {
                                 RowDivider()
                                 ActionRow(stringResource(R.string.settings_replace), onClick = onReplace) {
