@@ -50,7 +50,7 @@ Install the signed APK from **[GitHub Releases](https://github.com/calabinet/cal
 <!-- &nbsp; prevents GitHub from wrapping short column values across lines. -->
 | Repository | What&nbsp;it&nbsp;provides |
 |---|---|
-| **[calabi](https://github.com/calabinet/calabi)** | Core CLI/daemon (`calabi`), edge node (`calabi-edge`), coordinator (`calabi-coord`), and local web console |
+| **[calabi](https://github.com/calabinet/calabi)** | Core CLI/daemon (`calabi`), edge node (`calabi-edge`), coordinator (`calabi-coord`), self-hosted administration (`calabi-manager`), and local web console |
 | **[calabi-desktop](https://github.com/calabinet/calabi-desktop)** | Native Windows and macOS desktop app (tray, system service, RDP, SSH/SFTP, file transfers) |
 | **[calabi-android](https://github.com/calabinet/calabi-android)** | Native Android app (this repository) |
 | **[calabi-openwrt](https://github.com/calabinet/calabi-openwrt)** | OpenWrt packages and LuCI web interface (mesh, subnet routing, local services) |
@@ -96,7 +96,7 @@ Calabi for Android is built on top of many open-source projects, including:
 - **[Go Mobile (`gomobile`)](https://pkg.go.dev/golang.org/x/mobile)** — Go-to-Android AAR bindings for the shared core
 - **[FreeRDP](https://www.freerdp.com/)** & **[OpenSSL](https://www.openssl.org/)** — native mobile RDP remote desktop support and TLS cryptography
 - **[ZXing](https://github.com/zxing/zxing)** ([zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded)) — QR code invite scanning without Google Play services
-- **[Calabi Core](https://github.com/calabinet/calabi#acknowledgments)** — shared data plane built on WireGuard, yamux, and gRPC
+- **[Calabi](https://github.com/calabinet/calabi#acknowledgments)** — shared data plane built on WireGuard, yamux, and gRPC
 
 ## License
 

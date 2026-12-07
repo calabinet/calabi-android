@@ -50,7 +50,7 @@ Calabi for Android 让手机作为一台设备加入你的私有 WireGuard 组�
 <!-- &#8288; 防止 GitHub 渲染表格时把短列折成一字一行。 -->
 | 仓&#8288;库 | 提&#8288;供&#8288;内&#8288;容 |
 |---|---|
-| **[calabi](https://github.com/calabinet/calabi)** | 核心 CLI/守护进程（`calabi`）、边缘节点（`calabi-edge`）、协调器（`calabi-coord`）与本地 Web 控制台 |
+| **[calabi](https://github.com/calabinet/calabi)** | 核心 CLI/守护进程（`calabi`）、边缘节点（`calabi-edge`）、协调器（`calabi-coord`）、自建管理台（`calabi-manager`）与本地 Web 控制台 |
 | **[calabi-desktop](https://github.com/calabinet/calabi-desktop)** | Windows 与 macOS 原生桌面客户端（系统托盘、系统服务、RDP、SSH/SFTP、文件传送） |
 | **[calabi-android](https://github.com/calabinet/calabi-android)** | Android 原生客户端（本仓） |
 | **[calabi-openwrt](https://github.com/calabinet/calabi-openwrt)** | OpenWrt 软件包与 LuCI 管理界面（组网、子网路由、本地服务接入） |
@@ -96,7 +96,7 @@ Calabi for Android 的实现离不开众多优秀开源项目的支持，在此�
 - **[Go Mobile (`gomobile`)](https://pkg.go.dev/golang.org/x/mobile)** —— 将共享 Go 核心绑定为 Android AAR 库
 - **[FreeRDP](https://www.freerdp.com/)** 与 **[OpenSSL](https://www.openssl.org/)** —— 移动端原生 RDP 远程桌面支持与 TLS 加密层
 - **[ZXing](https://github.com/zxing/zxing)**（[zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded)）—— 不依赖 Google Play 服务的邀请二维码扫描
-- **[Calabi 核心](https://github.com/calabinet/calabi/blob/main/README.zh-CN.md#致谢)** —— 基于 WireGuard、yamux 与 gRPC 构建的共享数据面
+- **[Calabi](https://github.com/calabinet/calabi/blob/main/README.zh-CN.md#致谢)** —— 基于 WireGuard、yamux 与 gRPC 构建的共享数据面
 
 ## 许可证
 
