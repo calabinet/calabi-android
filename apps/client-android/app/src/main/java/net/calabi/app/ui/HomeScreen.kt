@@ -191,7 +191,7 @@ fun HomeScreen(onConnect: () -> Unit, onDisconnect: () -> Unit, onSignedOut: () 
                         // service, notification and Quick Settings state.
                         onDisconnect()
                         onSignedOut()
-                    }, onReplace = { sheet = Sheet.Replace }, onFileTest = { route = Route.FileTest }, onFiles = { tab = 3 }, onDetailChanged = { settingsDetail = it })
+                    }, onReplace = { sheet = Sheet.Replace }, onFileTest = { route = Route.FileTest }, onDetailChanged = { settingsDetail = it })
                 }
             }
             }

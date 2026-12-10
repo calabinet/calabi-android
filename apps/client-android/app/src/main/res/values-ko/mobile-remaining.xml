@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">균형</string>
     <string name="rdp_quality_detail">선명</string>
     <string name="rdp_quality_hint">절약: 960 × 540, 16비트, 최대 15fps. 균형: 1280 × 720, 최대 30fps. 선명: 1920 × 1080, 최대 60fps. 연결 시 적용되며 컴퓨터가 다른 형식을 협상할 수 있습니다.</string>
-    <string name="rdp_statistics">연결 세부 정보</string>
+    <string name="rdp_statistics">연결 정보</string>
     <string name="rdp_statistics_value">데스크톱: %1$d × %2$d\n연결 시간: %3$d초</string>
     <string name="rdp_graphics_classic">호환 그래픽 · 소프트웨어 디코딩. 프레임 속도는 표시 상한이며 컴퓨터와 네트워크에 따라 달라집니다.</string>
     <string name="rdp_connect_timeout">컴퓨터가 30초 내에 데스크톱을 제공하지 않았습니다. 절전 상태가 아닌지, 원격 데스크톱이 켜져 있는지 확인하고 다시 연결하세요.</string>
@@ -448,4 +448,11 @@
     <string name="rdp_send_download_hint">파일을 선택하고 보내기를 누르면 컴퓨터의 다운로드/Calabi에 바로 저장됩니다. 기존 파일은 유지되며 이름이 같으면 번호가 붙습니다. 파일당 최대 100 MiB입니다.</string>
     <string name="rdp_send_preparing">파일 준비 중…</string>
     <string name="rdp_send_hide_progress">진행 상황 숨기기</string>
+    <string name="rdp_info_close">연결 정보 닫기</string>
+    <string name="rdp_info_resolution">해상도</string>
+    <string name="rdp_info_fps">프레임 속도</string>
+    <string name="rdp_info_bitrate">수신 속도</string>
+    <string name="rdp_info_graphics">그래픽</string>
+    <string name="rdp_info_duration">연결 시간</string>
+    <string name="rdp_info_graphics_classic">호환 그래픽</string>
 </resources>

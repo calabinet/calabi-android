@@ -18,15 +18,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Keep
 internal class RdpSession(
     private val prepared: JSONObject,
-    val quality: RdpQuality = RdpQuality.BALANCED,
+    initialQuality: RdpQuality = RdpQuality.BALANCED,
     private val hardware: Boolean = true,
     private val audio: Boolean = false,
     val initialScale: Int = 100,
     automaticDensity: Float? = null,
+    private val initialViewportWidth: Int = 0,
+    private val initialViewportHeight: Int = 0,
 ) {
+    @Volatile var quality: RdpQuality = initialQuality; private set
+    private val mutableQuality = MutableStateFlow(initialQuality)
+    val currentQuality = mutableQuality.asStateFlow()
     private var automaticDensity = automaticDensity
-    private var viewportWidth = 0
-    private var viewportHeight = 0
+    private var viewportWidth = initialViewportWidth
+    private var viewportHeight = initialViewportHeight
     companion object {
         const val REPAIR_TIMEOUT_MS = 180_000L
         fun terminal(code: Int) = code >= 2 && code != 6
@@ -125,7 +130,7 @@ internal class RdpSession(
                 handle = RdpNative.create(this, prepared.getString("host"), prepared.getString("local"),
                     prepared.getString("certificate_sha256"), user, domain, password, port, prepared.optString("copy_binding"))
                 if (handle != 0L) {
-                    if (!RdpNative.configure(handle, quality.ordinal, hardware, audio, initialScale)) { onNativeState(2, "Invalid display configuration"); return@execute }
+                    if (!RdpNative.configure(handle, quality.ordinal, hardware, audio, initialScale, initialViewportWidth, initialViewportHeight)) { onNativeState(2, "Invalid display configuration"); return@execute }
                     RdpNative.foreground(handle, false)
                     RdpNative.network(handle, online && foreground, recovering, !foreground)
                 }
@@ -189,7 +194,7 @@ internal class RdpSession(
         synchronized(lock) { if (handle != 0L) RdpNative.foreground(handle, true) }
         inputs.setEnabled(true)
         mutableInteractive.value = true
-        view?.let { it.resumeInput(); it.requestFocus(); it.frame(frameWidth, frameHeight); it.invalidate() }
+        view?.let { it.resumeInput(); it.frame(frameWidth, frameHeight); it.invalidate() }
     }
 
     @Keep fun onNativeState(code: Int, message: String) {
@@ -340,10 +345,14 @@ internal class RdpSession(
     fun shortcut(modifiers: IntArray, scan: Int) { inputs.chord(modifiers, scan) }
     fun text(text: String) { inputs.text(text) }
 
+    private fun targetResolution(mode: RdpQuality): Pair<Int, Int> =
+        if (mode == RdpQuality.ADAPTIVE && viewportWidth >= 200 && viewportHeight >= 200) viewportWidth to viewportHeight
+        else mode.width to mode.height
+
     fun viewport(width: Int, height: Int) = synchronized(lock) {
         if (width < 200 || height < 200) return@synchronized
         viewportWidth = width; viewportHeight = height
-        if (handle != 0L && !closed) {
+        if (handle != 0L && !closed && quality == RdpQuality.ADAPTIVE) {
             automaticDensity?.let { RdpNative.scale(handle, RdpScale.AUTO.resolve(it, quality, width, height)) }
             RdpNative.viewport(handle, width, height)
         }
@@ -351,9 +360,23 @@ internal class RdpSession(
 
     fun setScale(scalePercent: Int, automaticDensity: Float? = null) = synchronized(lock) {
         this.automaticDensity = automaticDensity
-        val scale = if (automaticDensity != null && viewportWidth > 0 && viewportHeight > 0)
-            RdpScale.AUTO.resolve(automaticDensity, quality, viewportWidth, viewportHeight) else scalePercent
+        val (targetW, targetH) = targetResolution(quality)
+        val scale = if (automaticDensity != null)
+            RdpScale.AUTO.resolve(automaticDensity, quality, targetW, targetH) else scalePercent
         if (handle != 0L && !closed) RdpNative.scale(handle, RdpScale.clampDesktopScale(scale))
+    }
+
+    fun setDisplayMode(nextQuality: RdpQuality, scalePercent: Int, automaticDensity: Float? = null) = synchronized(lock) {
+        quality = nextQuality
+        mutableQuality.value = nextQuality
+        this.automaticDensity = automaticDensity
+        val (targetW, targetH) = targetResolution(nextQuality)
+        val scale = if (automaticDensity != null)
+            RdpScale.AUTO.resolve(automaticDensity, nextQuality, targetW, targetH) else scalePercent
+        if (handle != 0L && !closed) {
+            RdpNative.scale(handle, RdpScale.clampDesktopScale(scale))
+            RdpNative.viewport(handle, targetW, targetH)
+        }
     }
 
     fun statistics(): LongArray = synchronized(lock) {

@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">Equilibrada</string>
     <string name="rdp_quality_detail">Nítida</string>
     <string name="rdp_quality_hint">Economia: 960 × 540, 16 bits, até 15 fps. Equilibrada: 1280 × 720, até 30 fps. Nítida: 1920 × 1080, até 60 fps. Aplicado ao conectar; o computador pode negociar outro formato.</string>
-    <string name="rdp_statistics">Detalhes da conexão</string>
+    <string name="rdp_statistics">Informações da conexão</string>
     <string name="rdp_statistics_value">Área de trabalho: %1$d × %2$d\nConectado: %3$d s</string>
     <string name="rdp_graphics_classic">Gráficos compatíveis · Decodificação por software. As taxas são limites de exibição e dependem do computador e da rede.</string>
     <string name="rdp_connect_timeout">O computador não forneceu uma área de trabalho em 30 segundos. Verifique se está ativo e com Área de Trabalho Remota habilitada, e reconecte.</string>
@@ -456,4 +456,11 @@
     <string name="rdp_send_download_hint">Escolha um ficheiro e toque em Enviar para guardar diretamente em Transferências/Calabi no computador. Os ficheiros existentes são mantidos; nomes duplicados recebem um número. Até 100 MiB por ficheiro.</string>
     <string name="rdp_send_preparing">A preparar ficheiro…</string>
     <string name="rdp_send_hide_progress">Ocultar progresso</string>
+    <string name="rdp_info_close">Fechar informações da conexão</string>
+    <string name="rdp_info_resolution">Resolução</string>
+    <string name="rdp_info_fps">Taxa de quadros</string>
+    <string name="rdp_info_bitrate">Taxa de recepção</string>
+    <string name="rdp_info_graphics">Gráficos</string>
+    <string name="rdp_info_duration">Conectado</string>
+    <string name="rdp_info_graphics_classic">Gráficos compatíveis</string>
 </resources>

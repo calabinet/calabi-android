@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">Ausgewogen</string>
     <string name="rdp_quality_detail">Scharf</string>
     <string name="rdp_quality_hint">Datensparend: 960 × 540, 16 Bit, bis 15 fps. Ausgewogen: 1280 × 720, bis 30 fps. Scharf: 1920 × 1080, bis 60 fps. Gilt beim Verbinden; der Computer kann ein anderes Format aushandeln.</string>
-    <string name="rdp_statistics">Verbindungsdetails</string>
+    <string name="rdp_statistics">Verbindungsinfo</string>
     <string name="rdp_statistics_value">Desktop: %1$d × %2$d\nVerbunden: %3$d s</string>
     <string name="rdp_graphics_classic">Kompatible Grafik · Softwaredekodierung. Bildraten sind Anzeigelimits und hängen von Computer und Netzwerk ab.</string>
     <string name="rdp_connect_timeout">Computer hat in 30 Sekunden keinen Desktop geliefert. Prüfen, ob er aktiv und Remotedesktop eingeschaltet ist, dann neu verbinden.</string>
@@ -452,4 +452,11 @@
     <string name="rdp_send_download_hint">Eine Datei auswählen und auf Senden tippen, um sie direkt unter Downloads/Calabi auf dem Computer speichern. Vorhandene Dateien bleiben erhalten; gleiche Namen erhalten eine Nummer. Bis zu 100 MiB pro Datei.</string>
     <string name="rdp_send_preparing">Datei wird vorbereitet…</string>
     <string name="rdp_send_hide_progress">Fortschritt ausblenden</string>
+    <string name="rdp_info_close">Verbindungsinfo schließen</string>
+    <string name="rdp_info_resolution">Auflösung</string>
+    <string name="rdp_info_fps">Bildrate</string>
+    <string name="rdp_info_bitrate">Empfangsrate</string>
+    <string name="rdp_info_graphics">Grafik</string>
+    <string name="rdp_info_duration">Verbunden</string>
+    <string name="rdp_info_graphics_classic">Kompatible Grafik</string>
 </resources>

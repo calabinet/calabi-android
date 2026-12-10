@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">Bilanciata</string>
     <string name="rdp_quality_detail">Nitida</string>
     <string name="rdp_quality_hint">Risparmio: 960 × 540, 16 bit, fino a 15 fps. Bilanciata: 1280 × 720, fino a 30 fps. Nitida: 1920 × 1080, fino a 60 fps. Si applica alla connessione; il computer può negoziare un formato diverso.</string>
-    <string name="rdp_statistics">Dettagli della connessione</string>
+    <string name="rdp_statistics">Info connessione</string>
     <string name="rdp_statistics_value">Desktop: %1$d × %2$d\nConnesso: %3$d s</string>
     <string name="rdp_graphics_classic">Grafica compatibile · Decodifica software. I frame rate sono limiti di visualizzazione e dipendono da computer e rete.</string>
     <string name="rdp_connect_timeout">Il computer non ha fornito un desktop entro 30 secondi. Verifica che sia attivo e Desktop remoto sia abilitato, poi riconnettiti.</string>
@@ -456,4 +456,11 @@
     <string name="rdp_send_download_hint">Scegli un file e tocca Invia per salvarlo direttamente in Download/Calabi sul computer. I file esistenti vengono mantenuti; i nomi duplicati ricevono un numero. Fino a 100 MiB per file.</string>
     <string name="rdp_send_preparing">Preparazione del file…</string>
     <string name="rdp_send_hide_progress">Nascondi avanzamento</string>
+    <string name="rdp_info_close">Chiudi info connessione</string>
+    <string name="rdp_info_resolution">Risoluzione</string>
+    <string name="rdp_info_fps">Frequenza fotogrammi</string>
+    <string name="rdp_info_bitrate">Velocità ricezione</string>
+    <string name="rdp_info_graphics">Grafica</string>
+    <string name="rdp_info_duration">Connesso</string>
+    <string name="rdp_info_graphics_classic">Grafica compatibile</string>
 </resources>

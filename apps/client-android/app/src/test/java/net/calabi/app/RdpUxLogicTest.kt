@@ -4,6 +4,7 @@ import net.calabi.app.rdp.RdpErrors
 import net.calabi.app.rdp.RdpPointerMath
 import net.calabi.app.rdp.RdpQuality
 import net.calabi.app.rdp.RdpScale
+import net.calabi.app.rdp.RdpView
 import net.calabi.app.rdp.RdpViewportMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,5 +121,18 @@ class RdpUxLogicTest {
         assertTrue(RdpErrors.canDirectReconnect(10, ""))
         assertTrue(RdpErrors.canDirectReconnect(5, ""))
         assertTrue(RdpErrors.canDirectReconnect(3, ""))
+    }
+
+    @Test fun adaptiveViewportSkipsTransientImeAndStatusBarAnimations() {
+        assertTrue(RdpView.shouldSyncRemoteViewport(true, true, false, false, 0, 0))
+        // Returning from portrait image/file picker before window focus or orientation settles.
+        assertFalse(RdpView.shouldSyncRemoteViewport(false, true, false, false, 0, 0))
+        assertFalse(RdpView.shouldSyncRemoteViewport(true, false, false, false, 0, 0))
+        // Closing keyboard on Android 11+: isVisible is already false while imeBottom is animating down.
+        assertFalse(RdpView.shouldSyncRemoteViewport(true, true, false, false, 306, 0))
+        assertFalse(RdpView.shouldSyncRemoteViewport(true, true, true, false, 0, 0))
+        assertFalse(RdpView.shouldSyncRemoteViewport(true, true, false, true, 0, 0))
+        // Returning from image picker / background while status bar is still animating out.
+        assertFalse(RdpView.shouldSyncRemoteViewport(true, true, false, false, 0, 123))
     }
 }

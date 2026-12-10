@@ -297,9 +297,12 @@ static BOOL load_channels(freerdp* instance) {
         __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "Audio playback channel unavailable");
         if (!freerdp_settings_set_bool(ctx->settings, FreeRDP_AudioPlayback, FALSE)) return FALSE;
     }
-    if (s->adaptive_display) {
+    {
         const char* args[] = { DISP_CHANNEL_NAME };
-        if (!freerdp_client_add_dynamic_channel(ctx->settings, 1, args)) return FALSE;
+        if (!freerdp_client_add_dynamic_channel(ctx->settings, 1, args)) {
+            if (s->adaptive_display) return FALSE;
+            __android_log_write(ANDROID_LOG_WARN, "CalabiRdp", "DISP dynamic channel unavailable");
+        }
     }
     {
         const char* args[] = { RDPEI_CHANNEL_NAME };
@@ -322,7 +325,7 @@ static BOOL load_channels(freerdp* instance) {
 
 static void poll_display(Session* s) {
     const UINT64 now = GetTickCount64();
-    if (!s->adaptive_display || !atomic_load(&s->foreground)) return;
+    if (!atomic_load(&s->foreground)) return;
     pthread_mutex_lock(&s->lock);
     if (!s->display || !s->display->SendMonitorLayout || now < s->display_ready_at ||
         now < s->display_sent_at + 500 || s->display_area < 40000) goto done;
@@ -341,6 +344,18 @@ static void poll_display(Session* s) {
     const UINT32 device_scale = device_scale_for(desktop_scale);
     if (width < 200 || height < 200 || (UINT64)width * height > s->display_area ||
         (width == s->display_width && height == s->display_height && !s->display_scale_dirty && s->display_scale == desktop_scale)) goto done;
+    // If the initial handshake already produced a matching desktop size and scale,
+    // record it without sending a redundant SendMonitorLayout that stutters load.
+    if (s->display_width == 0 && s->display_height == 0 && s->width > 0 && s->height > 0 && !s->display_scale_dirty) {
+        const UINT32 fw = (UINT32)s->width, fh = (UINT32)s->height;
+        if (!(fw > width + 2 || width > fw + 2 || fh > height + 2 || height > fh + 2)) {
+            s->display_width = width;
+            s->display_height = height;
+            s->display_scale = desktop_scale;
+            __android_log_print(ANDROID_LOG_INFO, "CalabiRdp", "display_layout_matched=%ux%u scale=%u", width, height, desktop_scale);
+            goto done;
+        }
+    }
     DISPLAY_CONTROL_MONITOR_LAYOUT layout = {0};
     layout.Flags = DISPLAY_CONTROL_MONITOR_PRIMARY;
     layout.Width = width;
@@ -1028,7 +1043,7 @@ JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_start(JNIEnv* env, 
     return s->started;
 }
 
-JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_configure(JNIEnv* env, jobject self, jlong handle, jint quality, jboolean hardware, jboolean audio, jint scale) {
+JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_configure(JNIEnv* env, jobject self, jlong handle, jint quality, jboolean hardware, jboolean audio, jint scale, jint viewport_width, jint viewport_height) {
     (void)env; (void)self; Session* s = (Session*)(uintptr_t)handle;
     if (!s || s->started || quality < 0 || quality > 3) return JNI_FALSE;
     const UINT32 widths[] = {960, 1280, 1920, 1280}, heights[] = {540, 720, 1080, 720};
@@ -1036,21 +1051,43 @@ JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_configure(JNIEnv* e
     s->desktop_scale_factor = clamp_desktop_scale(scale);
     s->device_scale_factor = device_scale_for(s->desktop_scale_factor);
     s->display_scale_dirty = FALSE;
+    UINT32 init_w = widths[quality], init_h = heights[quality];
+    s->viewport_width = init_w;
+    s->viewport_height = init_h;
+    s->viewport_changed_at = GetTickCount64();
+    if (s->adaptive_display && viewport_width >= 200 && viewport_height >= 200) {
+        UINT32 w = (UINT32)viewport_width, h = (UINT32)viewport_height;
+        s->viewport_width = w;
+        s->viewport_height = h;
+        s->viewport_changed_at = GetTickCount64();
+        const UINT32 max_w = w >= h ? 3840 : 2160;
+        const UINT32 max_h = w >= h ? 2160 : 3840;
+        if (w > max_w) { h = (UINT32)((UINT64)h * max_w / w); w = max_w; }
+        if (h > max_h) { w = (UINT32)((UINT64)w * max_h / h); h = max_h; }
+        // MS-RDPBCGR initial core negotiation caps height at 2048; DVC can raise it later.
+        if (w > 4096) { h = (UINT32)((UINT64)h * 4096 / w); w = 4096; }
+        if (h > 2048) { w = (UINT32)((UINT64)w * 2048 / h); h = 2048; }
+        w &= ~1u;
+        if (w >= 200 && h >= 200) {
+            init_w = w;
+            init_h = h;
+        }
+    }
     rdpSettings* settings = s->rdp->context->settings;
     const char* decoder = getenv("CALABI_RDP_ANDROID_AVC_DECODER");
     WLog_SetLogLevel(WLog_Get("com.freerdp.codec.h264"), WLOG_INFO);
-    return calabi_gfx_configure(&s->graphics, settings, hardware && quality != 0 && !s->adaptive_display && decoder && decoder[0]) &&
+    return calabi_gfx_configure(&s->graphics, settings, hardware && quality != 0 && decoder && decoder[0]) &&
         freerdp_settings_set_bool(settings, FreeRDP_AudioPlayback, audio) &&
         freerdp_settings_set_bool(settings, FreeRDP_AudioCapture, FALSE) &&
         freerdp_settings_set_bool(settings, FreeRDP_RemoteConsoleAudio, FALSE) &&
         freerdp_settings_set_bool(settings, FreeRDP_DesktopResize, TRUE) &&
-        freerdp_settings_set_bool(settings, FreeRDP_SupportDisplayControl, s->adaptive_display) &&
-        freerdp_settings_set_bool(settings, FreeRDP_DynamicResolutionUpdate, s->adaptive_display) &&
+        freerdp_settings_set_bool(settings, FreeRDP_SupportDisplayControl, TRUE) &&
+        freerdp_settings_set_bool(settings, FreeRDP_DynamicResolutionUpdate, TRUE) &&
         freerdp_settings_set_bool(settings, FreeRDP_SupportDynamicChannels, TRUE) &&
-        freerdp_settings_set_uint32(settings, FreeRDP_DesktopWidth, widths[quality]) &&
-        freerdp_settings_set_uint32(settings, FreeRDP_DesktopHeight, heights[quality]) &&
-        freerdp_settings_set_uint32(settings, FreeRDP_DesktopPhysicalWidth, widths[quality] * 254 / 960) &&
-        freerdp_settings_set_uint32(settings, FreeRDP_DesktopPhysicalHeight, heights[quality] * 254 / 960) &&
+        freerdp_settings_set_uint32(settings, FreeRDP_DesktopWidth, init_w) &&
+        freerdp_settings_set_uint32(settings, FreeRDP_DesktopHeight, init_h) &&
+        freerdp_settings_set_uint32(settings, FreeRDP_DesktopPhysicalWidth, init_w * 254 / 960) &&
+        freerdp_settings_set_uint32(settings, FreeRDP_DesktopPhysicalHeight, init_h * 254 / 960) &&
         freerdp_settings_set_uint32(settings, FreeRDP_DesktopScaleFactor, s->desktop_scale_factor) &&
         freerdp_settings_set_uint32(settings, FreeRDP_DeviceScaleFactor, s->device_scale_factor) &&
         freerdp_settings_set_uint32(settings, FreeRDP_ColorDepth, quality == 0 ? 16 : 32) &&
@@ -1065,7 +1102,7 @@ JNIEXPORT jboolean JNICALL Java_net_calabi_app_rdp_RdpNative_configure(JNIEnv* e
 
 JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_scale(JNIEnv* env, jobject self, jlong handle, jint scale) {
     (void)env; (void)self; Session* s = (Session*)(uintptr_t)handle;
-    if (!s || !s->adaptive_display) return;
+    if (!s) return;
     const UINT32 desktop_scale = clamp_desktop_scale(scale);
     pthread_mutex_lock(&s->lock);
     if (s->desktop_scale_factor != desktop_scale) {
@@ -1078,7 +1115,7 @@ JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_scale(JNIEnv* env, jobj
 
 JNIEXPORT void JNICALL Java_net_calabi_app_rdp_RdpNative_viewport(JNIEnv* env, jobject self, jlong handle, jint width, jint height) {
     (void)env; (void)self; Session* s = (Session*)(uintptr_t)handle;
-    if (!s || !s->adaptive_display || width < 200 || height < 200) return;
+    if (!s || width < 200 || height < 200) return;
     pthread_mutex_lock(&s->lock);
     if (s->viewport_width != (UINT32)width || s->viewport_height != (UINT32)height) {
         s->viewport_width = (UINT32)width;

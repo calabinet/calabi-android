@@ -41,6 +41,7 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
     var onModifiersChanged: ((Int) -> Unit)? = null
     var onHardwareKeyboardChanged: ((Boolean) -> Unit)? = null
     var onPrimaryTap: ((Float, Float) -> Unit)? = null
+    var viewportSyncAllowed = false
     var modifiers: Int
         get() = keyboard.latch
         set(value) {
@@ -223,6 +224,7 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
             postInvalidateOnAnimation()
             onZoomChanged?.invoke(viewport.zoom)
         }
+        if (!visible) post { refreshRemoteViewport() }
     }
 
     fun shortcut(modifiers: IntArray, scan: Int) {
@@ -253,9 +255,25 @@ internal class RdpView(context: Context, private val session: RdpSession) : View
         refreshRemoteViewport()
     }
 
+    companion object {
+        internal fun shouldSyncRemoteViewport(
+            syncAllowed: Boolean,
+            windowFocused: Boolean,
+            imeVisible: Boolean,
+            imeInsetVisible: Boolean,
+            imeBottomPx: Int,
+            statusBarTopPx: Int,
+        ): Boolean = syncAllowed && windowFocused && !imeVisible && !imeInsetVisible && imeBottomPx <= 0 && statusBarTopPx <= 0
+    }
+
     fun refreshRemoteViewport() {
         val insets = androidx.core.view.ViewCompat.getRootWindowInsets(this)
-        if (insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true) updateRemoteViewport(width, height)
+        val imeInsetVisible = insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        val imeBottomPx = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        val statusBarTopPx = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        if (shouldSyncRemoteViewport(viewportSyncAllowed, hasWindowFocus(), imeVisible, imeInsetVisible, imeBottomPx, statusBarTopPx)) {
+            updateRemoteViewport(width, height)
+        }
     }
 
     @Suppress("DEPRECATION") // Display-specific logical size on Android 8–10 too.

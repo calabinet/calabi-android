@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.6.0 — 2026-12-10
+
+- **Added** — Remote desktop resolution can be changed during a session; fit-to-display mode supports hardware video decoding.
+- **Changed** — Remote desktop controls use a translucent drawer, with connection information in an overlay panel and improved keyboard toolbar transitions.
+- **Changed** — Fit-to-display sessions negotiate their initial resolution directly and avoid a redundant first resize.
+- **Fixed** — Returning from the background restores keyboard positioning; adaptive display transitions avoid a white-screen relayout.
+- **Fixed** — Mesh discovery tolerates transient STUN failures and can recover a stuck direct path by rotating its local UDP port.
+- **Changed** — Bundles Calabi core 2.14.0.
+
+Install over the existing official app to retain identity, account and settings. The package remains net.calabi.app with the established signing certificate; the version code is 3006000.
+
 ## 3.5.0 — 2026-12-05
 
 - **Added** — Device public keys are registered and proved automatically on platform sign-in, with administrator recovery for a replaced key.

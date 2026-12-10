@@ -21,4 +21,18 @@ class RdpImeLayoutTest {
         assertEquals(0, RdpImeLayout.legacyBottomPadding(80, 1080, 1160, 0))
         assertEquals(0, RdpImeLayout.legacyBottomPadding(0, 610, 610, 610))
     }
+
+    @Test fun effectiveKeyboardBottomPaddingCapsAtPhysicalOverlap() {
+        // After waking from background, adjustResize may already shrink contentBottom to 960 while
+        // WindowInsets.ime still reports the full 470px keyboard height -> cap at 960 - 610 = 350px.
+        assertEquals(350, RdpImeLayout.effectiveKeyboardBottomPadding(470, 960, 610, 0, 1080))
+        // When adjustResize already shrank contentBottom all the way to visibleBottom (610), add 0px.
+        assertEquals(0, RdpImeLayout.effectiveKeyboardBottomPadding(470, 610, 610, 0, 1080))
+        // Normal edge-to-edge (no resize): full 470px inset applies; mid-animation smaller inset wins.
+        assertEquals(470, RdpImeLayout.effectiveKeyboardBottomPadding(470, 1080, 610, 0, 1080))
+        assertEquals(200, RdpImeLayout.effectiveKeyboardBottomPadding(200, 1080, 610, 0, 1080))
+        // Android 10 fullscreen fallback (insetImePx == 0) uses legacy overlap.
+        assertEquals(470, RdpImeLayout.effectiveKeyboardBottomPadding(0, 1080, 610, 0, 1080))
+        assertEquals(0, RdpImeLayout.effectiveKeyboardBottomPadding(0, 610, 610, 0, 1080))
+    }
 }

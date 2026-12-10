@@ -13,7 +13,7 @@ internal object RdpNative {
 
     external fun create(callback: RdpSession, host: String, local: String, pin: String, user: String, domain: String, password: String, port: Int = 3389, binding: String = ""): Long
     external fun start(handle: Long): Boolean
-    external fun configure(handle: Long, quality: Int, hardware: Boolean, audio: Boolean, scale: Int): Boolean
+    external fun configure(handle: Long, quality: Int, hardware: Boolean, audio: Boolean, scale: Int, viewportWidth: Int = 0, viewportHeight: Int = 0): Boolean
     external fun viewport(handle: Long, width: Int, height: Int)
     external fun scale(handle: Long, scale: Int)
     external fun graphicsStats(handle: Long): LongArray

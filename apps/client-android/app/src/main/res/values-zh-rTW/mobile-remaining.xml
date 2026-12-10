@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">均衡</string>
     <string name="rdp_quality_detail">清晰</string>
     <string name="rdp_quality_hint">省流：960 × 540、16 位、最高 15 幀；均衡：1280 × 720、最高 30 幀；清晰：1920 × 1080、最高 60 幀。連線時生效，實際格式由電腦協商。</string>
-    <string name="rdp_statistics">連線詳情</string>
+    <string name="rdp_statistics">連線資訊</string>
     <string name="rdp_statistics_value">桌面：%1$d × %2$d\n連線時長：%3$d 秒</string>
     <string name="rdp_graphics_classic">相容圖形 · 軟體解碼。幀率為本機呈現上限，實際取決於電腦與網路。</string>
     <string name="rdp_connect_timeout">30 秒內未能顯示桌面。請確認電腦已喚醒並啟用遠端桌面，然後重新連線。</string>
@@ -448,4 +448,11 @@
     <string name="rdp_send_download_hint">選取檔案並點選「傳送」後，直接儲存至電腦「下載/Calabi」。不覆寫現有檔案，重名時自動編號。 單一檔案最大 100 MiB。</string>
     <string name="rdp_send_preparing">正在準備檔案…</string>
     <string name="rdp_send_hide_progress">隱藏進度</string>
+    <string name="rdp_info_close">關閉連線資訊</string>
+    <string name="rdp_info_resolution">解析度</string>
+    <string name="rdp_info_fps">影格率</string>
+    <string name="rdp_info_bitrate">接收速率</string>
+    <string name="rdp_info_graphics">圖形編碼</string>
+    <string name="rdp_info_duration">連線時長</string>
+    <string name="rdp_info_graphics_classic">相容圖形</string>
 </resources>

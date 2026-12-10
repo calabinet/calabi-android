@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">Équilibrée</string>
     <string name="rdp_quality_detail">Nette</string>
     <string name="rdp_quality_hint">Économie : 960 × 540, 16 bits, jusqu’à 15 i/s. Équilibrée : 1280 × 720, jusqu’à 30 i/s. Nette : 1920 × 1080, jusqu’à 60 i/s. Appliqué à la connexion ; l’ordinateur peut négocier un autre format.</string>
-    <string name="rdp_statistics">Détails de la connexion</string>
+    <string name="rdp_statistics">Infos de connexion</string>
     <string name="rdp_statistics_value">Bureau : %1$d × %2$d\nConnecté : %3$d s</string>
     <string name="rdp_graphics_classic">Graphismes compatibles · Décodage logiciel. Les cadences sont des limites d’affichage et dépendent de l’ordinateur et du réseau.</string>
     <string name="rdp_connect_timeout">L’ordinateur n’a pas fourni de bureau sous 30 secondes. Vérifiez qu’il est éveillé et que le Bureau à distance est activé, puis reconnectez-vous.</string>
@@ -456,4 +456,11 @@
     <string name="rdp_send_download_hint">Choisissez un fichier puis appuyez sur Envoyer pour l’enregistrer directement dans Téléchargements/Calabi sur le PC. Les fichiers existants sont conservés ; les noms identiques sont numérotés. Jusqu’à 100 Mio par fichier.</string>
     <string name="rdp_send_preparing">Préparation du fichier…</string>
     <string name="rdp_send_hide_progress">Masquer la progression</string>
+    <string name="rdp_info_close">Fermer les infos de connexion</string>
+    <string name="rdp_info_resolution">Résolution</string>
+    <string name="rdp_info_fps">Images/s</string>
+    <string name="rdp_info_bitrate">Débit reçu</string>
+    <string name="rdp_info_graphics">Graphiques</string>
+    <string name="rdp_info_duration">Connecté</string>
+    <string name="rdp_info_graphics_classic">Graphiques compatibles</string>
 </resources>

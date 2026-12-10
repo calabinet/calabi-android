@@ -32,7 +32,7 @@ import org.json.JSONObject
 private enum class SettingsPage { Home, Account, Connection, Device, Usage, Support, About, Organizations, Exit, Network }
 
 @Composable
-fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit, onFileTest: () -> Unit = {}, onFiles: () -> Unit = {}, onDetailChanged: (Boolean) -> Unit = {}, initialAccount: Boolean = false, onRootBack: () -> Unit = {}) {
+fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit, onFileTest: () -> Unit = {}, onDetailChanged: (Boolean) -> Unit = {}, initialAccount: Boolean = false, onRootBack: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var page by rememberSaveable { mutableStateOf(if (initialAccount) SettingsPage.Account else SettingsPage.Home) }
@@ -189,10 +189,6 @@ fun SettingsTab(model: AppModel, onSignedOut: () -> Unit, onReplace: () -> Unit,
                     }
                     SettingsPage.Usage -> UsageSection(model, showTitle = false)
                     SettingsPage.Support -> Group {
-                        if (BuildConfig.FILE_TRANSFER_ENABLED) {
-                            ActionRow(stringResource(R.string.files_title), onClick = onFiles) { Glyph(R.drawable.ic_chevron_right, Palette.muted, 16.dp) }
-                            RowDivider()
-                        }
                         if (BuildConfig.DEBUG) {
                             ActionRow(stringResource(R.string.filetest_title), onClick = onFileTest) { Glyph(R.drawable.ic_chevron_right, Palette.muted, 16.dp) }
                             RowDivider()

@@ -59,7 +59,7 @@
     <string name="rdp_quality_balanced">Balanced</string>
     <string name="rdp_quality_detail">Sharp</string>
     <string name="rdp_quality_hint">Data saver: 960 × 540, 16-bit, up to 15 fps. Balanced: 1280 × 720, up to 30 fps. Sharp: 1920 × 1080, up to 60 fps. Applies on connection; the computer may negotiate a different format.</string>
-    <string name="rdp_statistics">Connection details</string>
+    <string name="rdp_statistics">Connection info</string>
     <string name="rdp_statistics_value">Desktop: %1$d × %2$d\nConnected: %3$d s</string>
     <string name="rdp_graphics_classic">Compatible graphics · software decoding. Frame rates are presentation limits and depend on the computer and network.</string>
     <string name="rdp_connect_timeout">The computer did not provide a desktop within 30 seconds. Check that it is awake and remote desktop is enabled, then reconnect.</string>
@@ -101,4 +101,11 @@
     <string name="rdp_send_download_hint">Choose a file and tap Send to save directly to Downloads/Calabi on the computer. Existing files are kept; duplicate names receive a number. Up to 100 MiB per file.</string>
     <string name="rdp_send_preparing">Preparing file…</string>
     <string name="rdp_send_hide_progress">Hide progress</string>
+    <string name="rdp_info_close">Close connection info</string>
+    <string name="rdp_info_resolution">Resolution</string>
+    <string name="rdp_info_fps">Frame rate</string>
+    <string name="rdp_info_bitrate">Receive rate</string>
+    <string name="rdp_info_graphics">Graphics</string>
+    <string name="rdp_info_duration">Connected</string>
+    <string name="rdp_info_graphics_classic">Compatible graphics</string>
 </resources>

@@ -16,23 +16,28 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,9 +58,6 @@ import net.calabi.app.R
 import net.calabi.app.ui.CalabiTheme
 import net.calabi.app.ui.Palette
 import net.calabi.app.ui.Styles
-import net.calabi.app.ui.ActionRow
-import net.calabi.app.ui.Group
-import net.calabi.app.ui.SwitchRow
 import org.json.JSONObject
 
 /** Internal remote desktop preview, launched from a selected Mesh device. */
@@ -81,10 +83,13 @@ class RdpActivity : ComponentActivity() {
         setContent { CalabiTheme { Screen(intent.getStringExtra("overlay").orEmpty()) } }
     }
 
-    @Suppress("DEPRECATION") // Android 10/EMUI needs FLAG_FULLSCREEN in addition to insets.
+    @Suppress("DEPRECATION") // Android 10/EMUI needs FLAG_FULLSCREEN; Android 11+ uses WindowInsetsController only.
     private fun enterFullscreen() {
-        // EMUI also needs the window flag to remove the reserved status-bar inset.
-        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            // EMUI on Android 10 needs the legacy flag to remove the reserved status-bar inset;
+            // on Android 11+ combining FLAG_FULLSCREEN with edge-to-edge corrupts IME insets after resume.
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
@@ -112,11 +117,19 @@ class RdpActivity : ComponentActivity() {
         session?.view?.let { view -> view.post { view.refreshRemoteViewport() } }
     }
 
-    override fun onResume() { super.onResume(); resumed = true; hardwareKeyboard = RdpHardwareKeyboard.isConnected(this); session?.foreground() }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        hardwareKeyboard = RdpHardwareKeyboard.isConnected(this)
+        if (desktopPresentation) enterFullscreen()
+        session?.foreground()
+    }
     override fun onPause() {
         resumed = false
         if (isFinishing) { closing = true; session?.close() } else session?.background()
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(window.decorView.windowToken, 0)
+        // Clear focus on background so IME does not rebind mid-rotation before fullscreen settles on resume.
+        session?.view?.clearFocus()
         super.onPause()
     }
     override fun onDestroy() { closing = true; session?.close(); session = null; super.onDestroy() }
@@ -149,20 +162,17 @@ class RdpActivity : ComponentActivity() {
         var credentialMessage by remember { mutableStateOf("") }
         var pendingSave by remember { mutableStateOf<RdpCredentials?>(null) }
         var zoom by remember { mutableStateOf(1f) }
-        var help by remember { mutableStateOf(false) }
         val displayPrefs = remember { getSharedPreferences("rdp-display", MODE_PRIVATE) }
         var trackpad by remember { mutableStateOf(displayPrefs.getBoolean("trackpad", false)) }
         var autoKeyboard by remember { mutableStateOf(displayPrefs.getBoolean("auto_keyboard", true)) }
         var preferredPortrait by remember { mutableStateOf(displayPrefs.getBoolean("portrait", false)) }
         var fabRight by remember { mutableStateOf(displayPrefs.getBoolean("fab_right", true)) }
         var fabYFraction by remember { mutableFloatStateOf(displayPrefs.getFloat("fab_y", 0.82f)) }
-        var tools by remember { mutableStateOf(false) }
         var connectionOptions by remember { mutableStateOf(false) }
-        var controlsVisible by remember { mutableStateOf(false) }
+        var drawerOpen by remember { mutableStateOf(false) }
+        var drawerGestures by remember { mutableStateOf(false) }
         var confirmDisconnect by remember { mutableStateOf(false) }
-        var shortcuts by remember { mutableStateOf(false) }
         var fileClipboard by remember { mutableStateOf(false) }
-        var sendMenu by remember { mutableStateOf(false) }
         var sendFileMime by remember { mutableStateOf<String?>(null) }
         var playAudio by remember { mutableStateOf(false) }
         var lastPlayAudio by remember { mutableStateOf(false) }
@@ -242,11 +252,15 @@ class RdpActivity : ComponentActivity() {
             requestedOrientation = if (nextPortrait)
                 ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         }
-        fun resolveScale(targetQuality: RdpQuality): Int {
+        fun initialViewport(): Pair<Int, Int> {
             val dm = resources.displayMetrics
             val width = if (preferredPortrait) minOf(dm.widthPixels, dm.heightPixels) else maxOf(dm.widthPixels, dm.heightPixels)
             val height = if (preferredPortrait) maxOf(dm.widthPixels, dm.heightPixels) else minOf(dm.widthPixels, dm.heightPixels)
-            return scaleOption.resolve(dm.density, targetQuality, width, height)
+            return width to height
+        }
+        fun resolveScale(targetQuality: RdpQuality): Int {
+            val (width, height) = initialViewport()
+            return scaleOption.resolve(resources.displayMetrics.density, targetQuality, width, height)
         }
         fun showKeyboard() {
             active?.view?.let { view ->
@@ -277,7 +291,7 @@ class RdpActivity : ComponentActivity() {
         fun returnToLogin(current: RdpSession) {
             current.close(); session = null; active = null; pendingSave = null
             showLogin()
-            tools = false; shortcuts = false; help = false
+            drawerOpen = false; drawerGestures = false; statistics = false
             zoom = 1f; reload++
         }
         fun directReconnect(current: RdpSession) {
@@ -326,11 +340,13 @@ class RdpActivity : ComponentActivity() {
                         returnToLogin(current)
                         return@launch
                     }
+                    val (vw, vh) = initialViewport()
                     val next = RdpSession(
                         prepared.json(), quality, hardware, lastPlayAudio, resolveScale(quality),
                         resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO },
+                        vw, vh,
                     )
-                    fileClipboard = false; tools = false; shortcuts = false; help = false; zoom = 1f
+                    fileClipboard = false; drawerOpen = false; drawerGestures = false; statistics = false; zoom = 1f
                     session = next
                     active = next
                     next.start(credentials.user, credentials.domain, credentials.password)
@@ -371,7 +387,7 @@ class RdpActivity : ComponentActivity() {
             var imageJob by remember(running) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             var selectedImage by remember(running) { mutableStateOf<android.net.Uri?>(null) }
             RdpClipboardSync(running, clipboardManager, clipboardSharing,
-                active = resumed && clipboardWindowFocused && interactive && clipboardReady && !sendMenu && !fileClipboard &&
+                active = resumed && clipboardWindowFocused && interactive && clipboardReady && !fileClipboard &&
                     quickClipMode == 0 && imageJob?.isActive != true && selectedImage == null,
                 canAccess = { resumed && clipboardWindowFocused && running.interactive.value })
             val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedImage = it }
@@ -479,18 +495,11 @@ class RdpActivity : ComponentActivity() {
             }
             if (running.copyEnabled) RdpFileCopy(running, fileClipboard, sendFileMime,
                 onChooseLaunched = { sendFileMime = null }) { fileClipboard = false; sendFileMime = null }
-            if (sendMenu) RdpSendDialog(
-                imageReady = clipboardReady && interactive && status.first == 1,
-                filesReady = running.copyEnabled && interactive && status.first == 1,
-                onImage = { sendMenu = false; choosePhoneImage() },
-                onFile = { sendMenu = false; sendFileMime = "*/*"; fileClipboard = true },
-                dismiss = { sendMenu = false },
-            )
             LaunchedEffect(resumed) {
-                if (!resumed) { imageJob?.cancel(); sendMenu = false; tools = false; help = false; shortcuts = false; quickClipMode = 0 }
+                if (!resumed) { imageJob?.cancel(); drawerOpen = false; drawerGestures = false; quickClipMode = 0 }
             }
             LaunchedEffect(interactive) {
-                if (!interactive) { imageJob?.cancel(); selectedImage = null; sendMenu = false; sendFileMime = null; tools = false; help = false; shortcuts = false; modifiers = 0; quickClipMode = 0 }
+                if (!interactive) { imageJob?.cancel(); selectedImage = null; sendFileMime = null; drawerOpen = false; drawerGestures = false; modifiers = 0; quickClipMode = 0 }
             }
             LaunchedEffect(running, interactive, credentialScope, deviceKey) {
                 val identity = credentialScope
@@ -542,11 +551,13 @@ class RdpActivity : ComponentActivity() {
                     }
                 } else if (RdpSession.terminal(status.first)) pendingSave = null
             }
-            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             val density = LocalDensity.current
-            // Android 10 (API 29) suppresses WindowInsets.ime when FLAG_FULLSCREEN is set;
-            // fall back to getWindowVisibleDisplayFrame so the keyboard bar and IME focus still work.
-            var legacyImePx by remember { mutableIntStateOf(0) }
+            // Track screen coordinates of decorView, Compose root, and visible frame so bottom padding
+            // never double-counts adjustResize + WindowInsets.safeDrawing after returning from background.
+            var windowTopPx by remember { mutableIntStateOf(0) }
+            var windowHeightPx by remember { mutableIntStateOf(0) }
+            var contentBottomPx by remember { mutableIntStateOf(0) }
+            var visibleBottomPx by remember { mutableIntStateOf(0) }
             var legacyImeVisible by remember { mutableStateOf(false) }
             val contentView = LocalView.current
             DisposableEffect(contentView, resumed, clipboardWindowFocused) {
@@ -555,21 +566,24 @@ class RdpActivity : ComponentActivity() {
                 val decorLocation = IntArray(2)
                 val contentLocation = IntArray(2)
                 fun updateImeOverlap() {
-                    legacyImePx = if (resumed && clipboardWindowFocused && contentView.isShown) {
+                    if (resumed && clipboardWindowFocused && contentView.isShown) {
                         decor.getWindowVisibleDisplayFrame(rect)
                         decor.getLocationOnScreen(decorLocation)
                         contentView.getLocationOnScreen(contentLocation)
+                        windowTopPx = decorLocation[1]
+                        windowHeightPx = decor.height
+                        contentBottomPx = contentLocation[1] + contentView.height
+                        visibleBottomPx = rect.bottom
                         // A resized content area needs no padding but the helper bar must
                         // still stay visible while the keyboard covers the window below it.
                         legacyImeVisible = RdpImeLayout.legacyBottomPadding(
                             decorLocation[1], decor.height,
                             decorLocation[1] + decor.height, rect.bottom,
                         ) > 0
-                        RdpImeLayout.legacyBottomPadding(
-                            decorLocation[1], decor.height,
-                            contentLocation[1] + contentView.height, rect.bottom,
-                        )
-                    } else { legacyImeVisible = false; 0 }
+                    } else {
+                        legacyImeVisible = false
+                        windowHeightPx = 0
+                    }
                 }
                 // Focus/fullscreen restoration can change the visible frame without a global
                 // layout callback. Sample after layout on each draw, including the first return.
@@ -591,15 +605,51 @@ class RdpActivity : ComponentActivity() {
                 }
             }
             val insetImePx = WindowInsets.ime.getBottom(density)
-            val fallbackImePadding = with(density) { if (insetImePx == 0) legacyImePx.toDp() else 0.dp }
-            val keyboardVisible = insetImePx > 0 || legacyImeVisible
+            val safeTopPx = WindowInsets.safeDrawing.getTop(density)
+            val safeBottomPx = WindowInsets.safeDrawing.getBottom(density)
+            val useLegacyImeFallback = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R
+            val imeBarThresholdPx = with(density) { 16.dp.roundToPx() }
+            val imeFadeRangePx = with(density) { 48.dp.toPx() }
+            val keyboardVisible = insetImePx >= imeBarThresholdPx || (useLegacyImeFallback && legacyImeVisible)
+            val bottomPaddingPx = if (keyboardVisible) {
+                RdpImeLayout.effectiveKeyboardBottomPadding(
+                    insetImePx = insetImePx,
+                    contentBottom = contentBottomPx,
+                    visibleBottom = visibleBottomPx,
+                    windowTop = windowTopPx,
+                    windowHeight = windowHeightPx,
+                )
+            } else {
+                safeBottomPx
+            }
+            val bottomPadding = with(density) { bottomPaddingPx.toDp() }
+            var imeWindowSettled by remember(running) { mutableStateOf(false) }
+            val orientationMatched = (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) == preferredPortrait
+            val viewportSyncAllowed = imeWindowSettled && orientationMatched && !fileClipboard && selectedImage == null
+            LaunchedEffect(running, resumed, clipboardWindowFocused, safeTopPx) {
+                if (!resumed || !clipboardWindowFocused) {
+                    imeWindowSettled = false
+                    return@LaunchedEffect
+                }
+                // Wait for portrait->landscape rotation and system-bar hide animation to settle
+                // before re-focusing RdpView and rebinding IME; cap wait for devices with top cutouts.
+                if (safeTopPx > 0) delay(450) else delay(60)
+                imeWindowSettled = true
+                running.view?.let { view ->
+                    if (!view.hasFocus()) view.requestFocus()
+                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(view)
+                }
+            }
+            LaunchedEffect(running, viewportSyncAllowed) {
+                if (viewportSyncAllowed) running.view?.let { view -> view.post { view.refreshRemoteViewport() } }
+            }
             LaunchedEffect(keyboardVisible) {
                 autoIme.onKeyboardVisibilityChanged(keyboardVisible)
                 if (!keyboardVisible) modifiers = 0
                 running.view?.setImeVisible(keyboardVisible)
             }
-            LaunchedEffect(imeFocus, interactive, status.first) {
-                if (interactive && status.first == 1) {
+            LaunchedEffect(imeFocus, interactive, status.first, imeWindowSettled) {
+                if (interactive && status.first == 1 && imeWindowSettled) {
                     running.view?.updateImeFocus(imeFocus)
                     applyAutoIme(
                         autoIme.onRemoteFocus(
@@ -619,7 +669,13 @@ class RdpActivity : ComponentActivity() {
                 applyAutoIme(autoIme.onEnabledChanged(autoKeyboard))
             }
             val showStatusOverlay = !closing && (reconnecting || status.first != 1)
-            Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().imePadding().padding(bottom = fallbackImePadding)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                    .padding(bottom = bottomPadding),
+            ) {
                 if (showStatusOverlay) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RdpIconControl(R.drawable.ic_chevron_left, stringResource(R.string.back), tint = Color.White, onClick = {
                         if (!reconnecting && RdpSession.terminal(status.first)) {
@@ -663,11 +719,19 @@ class RdpActivity : ComponentActivity() {
                     running.view = view; view.requestFocus()
                 } }, update = { view ->
                     view.interactive = interactive && status.first == 1
+                    view.viewportSyncAllowed = viewportSyncAllowed
                     view.modifiers = modifiers
                     view.trackpadMode = trackpad
                     view.nativeTouchMode = RdpTouchPolicy.useNativeTouch(touchReady, imeFocus)
                 },
                     modifier = Modifier.fillMaxSize())
+                }
+                if (statistics) {
+                    RdpStatisticsOverlay(
+                        running = running,
+                        onDismiss = { statistics = false },
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    )
                 }
                 if (!keyboardVisible && (zoom > 1.001f || originalSize)) {
                     Surface(
@@ -689,123 +753,117 @@ class RdpActivity : ComponentActivity() {
                         )
                     }
                 }
-                if (!keyboardVisible) {
-                    if (controlsVisible) Surface(Modifier.align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter).padding(16.dp).consumeControlTouches(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = Palette.surface, shadowElevation = 8.dp) {
-                        Row(Modifier.widthIn(max = (with(LocalDensity.current) { containerWidthPx.toDp() } - 32.dp).coerceAtLeast(48.dp))
-                            .horizontalScroll(rememberScrollState()).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RdpIconControl(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_keyboard), enabled = interactive && status.first == 1, onClick = {
-                                pendingAutoHide = 0
-                                toggleKeyboard(keyboardVisible) { opening -> autoIme.onManualToggle(opening) }
-                            })
-                            RdpIconControl(if (trackpad) R.drawable.ic_rdp_touchpad else R.drawable.ic_rdp_touch,
-                                stringResource(if (trackpad) R.string.rdp_trackpad else R.string.rdp_direct_touch),
-                                enabled = interactive && status.first == 1, selected = trackpad,
-                                onClick = { trackpad = !trackpad
-                                    displayPrefs.edit().putBoolean("trackpad", trackpad).apply()
-                                    android.widget.Toast.makeText(this@RdpActivity, getString(if (trackpad) R.string.rdp_trackpad else R.string.rdp_direct_touch), android.widget.Toast.LENGTH_SHORT).show() })
-                            RdpIconControl(R.drawable.ic_copy, stringResource(R.string.rdp_quick_paste),
-                                enabled = interactive && status.first == 1 && quickClipMode == 0,
-                                onClick = ::pasteOnComputer)
-                            RdpIconControl(R.drawable.ic_share, stringResource(R.string.rdp_send),
-                                enabled = interactive && status.first == 1 && (clipboardReady || running.copyEnabled),
-                                onClick = { sendMenu = true })
-                            RdpIconControl(R.drawable.ic_rdp_sliders, stringResource(R.string.rdp_tools), onClick = { tools = true })
-                            RdpIconControl(R.drawable.ic_chevron_down, stringResource(R.string.mobile_hide_controls), onClick = { controlsVisible = false; modifiers = 0 })
-                        }
-                    } else RdpFloatingHandle(
+                val sessionReady = interactive && status.first == 1
+                if (!keyboardVisible && !drawerOpen) {
+                    RdpFloatingHandle(
                         containerWidthPx = containerWidthPx,
                         containerHeightPx = containerHeightPx,
                         snapRight = fabRight,
                         yFraction = fabYFraction,
-                        onOpen = { controlsVisible = true },
+                        onOpen = { drawerGestures = false; drawerOpen = true },
                         onPositionSaved = { right, y ->
                             fabRight = right; fabYFraction = y
                             displayPrefs.edit().putBoolean("fab_right", right).putFloat("fab_y", y).apply()
                         },
                     )
                 }
+                RdpRightDrawer(
+                    visible = !keyboardVisible && drawerOpen,
+                    title = target?.optString("name").orEmpty().ifBlank { overlay } + ":" + running.port,
+                    ready = sessionReady,
+                    statusMessage = if (sessionReady) null else stringResource(if (status.second == "offline") R.string.rdp_wait_network else R.string.rdp_repairing),
+                    trackpad = trackpad,
+                    pasteReady = quickClipMode == 0,
+                    imageReady = clipboardReady && sessionReady,
+                    filesReady = running.copyEnabled && sessionReady,
+                    copyEnabled = running.copyEnabled,
+                    statisticsVisible = statistics,
+                    quality = quality,
+                    scaleOption = scaleOption,
+                    autoKeyboard = autoKeyboard,
+                    showGestures = drawerGestures,
+                    onShowGesturesChange = { drawerGestures = it },
+                    onDismiss = { drawerOpen = false; drawerGestures = false; modifiers = 0 },
+                    onKeyboard = {
+                        drawerOpen = false; drawerGestures = false; pendingAutoHide = 0
+                        toggleKeyboard(keyboardVisible) { opening -> autoIme.onManualToggle(opening) }
+                    },
+                    onToggleTrackpad = {
+                        trackpad = !trackpad
+                        displayPrefs.edit().putBoolean("trackpad", trackpad).apply()
+                        android.widget.Toast.makeText(this@RdpActivity, getString(if (trackpad) R.string.rdp_trackpad else R.string.rdp_direct_touch), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    onPaste = { drawerOpen = false; drawerGestures = false; pasteOnComputer() },
+                    onRotate = { drawerOpen = false; drawerGestures = false; rotateDisplay() },
+                    onToggleStatistics = { statistics = !statistics },
+                    onSendImage = { drawerOpen = false; drawerGestures = false; choosePhoneImage() },
+                    onSendFile = { drawerOpen = false; drawerGestures = false; sendFileMime = "*/*"; fileClipboard = true },
+                    onSelectQuality = { option ->
+                        quality = option
+                        displayPrefs.edit().putInt("quality", option.ordinal).apply()
+                        running.setDisplayMode(
+                            option,
+                            resolveScale(option),
+                            resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO },
+                        )
+                    },
+                    onSelectScale = { option ->
+                        scaleOption = option
+                        displayPrefs.edit().putInt("scale", option.ordinal).apply()
+                        running.setScale(
+                            resolveScale(quality),
+                            resources.displayMetrics.density.takeIf { option == RdpScale.AUTO },
+                        )
+                    },
+                    onAutoKeyboardChange = {
+                        autoKeyboard = it
+                        displayPrefs.edit().putBoolean("auto_keyboard", it).apply()
+                    },
+                    onDisconnect = {
+                        drawerOpen = false; drawerGestures = false
+                        closing = true; running.close(); finish()
+                    },
+                )
                 }
                 // Compact single-row IME helper bar always available when typing.
                 if (keyboardVisible && interactive && status.first == 1) {
-                    RdpKeyboardBar(
-                        modifiers = modifiers,
-                        keyboardVisible = true,
-                        editReady = quickClipMode == 0,
-                        onCopy = ::copyOnComputer,
-                        sendReady = clipboardReady || running.copyEnabled,
-                        onToggleModifier = { bit -> modifiers = modifiers xor bit },
-                        onPress = { scan -> running.view?.press(scan) },
-                        onPaste = ::pasteOnComputer,
-                        onSend = { sendMenu = true },
-                        onHide = {
-                            pendingAutoHide = 0
-                            autoIme.onManualToggle(false)
-                            hideKeyboard()
-                        },
-                    )
+                    val barAlpha = if (useLegacyImeFallback && insetImePx == 0) 1f else (insetImePx / imeFadeRangePx).coerceIn(0f, 1f)
+                    Box(Modifier.graphicsLayer { alpha = barAlpha }) {
+                        RdpKeyboardBar(
+                            modifiers = modifiers,
+                            keyboardVisible = true,
+                            editReady = quickClipMode == 0,
+                            onCopy = ::copyOnComputer,
+                            sendReady = clipboardReady || running.copyEnabled,
+                            onToggleModifier = { bit -> modifiers = modifiers xor bit },
+                            onPress = { scan -> running.view?.press(scan) },
+                            onPaste = ::pasteOnComputer,
+                            onSend = {
+                                pendingAutoHide = 0
+                                autoIme.onManualToggle(false)
+                                hideKeyboard()
+                                drawerGestures = false
+                                drawerOpen = true
+                            },
+                            onHide = {
+                                pendingAutoHide = 0
+                                autoIme.onManualToggle(false)
+                                hideKeyboard()
+                            },
+                        )
+                    }
                 }
             }
 
-            BackHandler(enabled = !tools && !help && !shortcuts && !sendMenu && !fileClipboard && !statistics && !confirmDisconnect && !keyboardVisible) {
-                if (controlsVisible) {
-                    modifiers = 0; controlsVisible = false
+            BackHandler(enabled = !fileClipboard && !confirmDisconnect && !keyboardVisible) {
+                if (drawerOpen && drawerGestures) {
+                    drawerGestures = false
+                } else if (drawerOpen) {
+                    modifiers = 0; drawerOpen = false
+                } else if (statistics) {
+                    statistics = false
                 } else {
                     confirmDisconnect = true
-                }
-            }
-            if (tools) ModalBottomSheet(modifier = Modifier.statusBarsPadding(), onDismissRequest = { tools = false }, containerColor = Palette.ground,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(target?.optString("name").orEmpty().ifBlank { overlay } + ":" + running.port, style = Styles.section,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        RdpIconControl(R.drawable.ic_close, stringResource(R.string.mobile_dismiss), onClick = { tools = false })
-                    }
-                    if (!interactive || status.first != 1) Text(
-                        stringResource(if (status.second == "offline") R.string.rdp_wait_network else R.string.rdp_repairing), style = Styles.hint)
-                    if (interactive && status.first == 1) {
-                        RdpToolGrid(listOfNotNull(
-                            RdpToolAction(R.drawable.ic_rdp_keyboard, stringResource(R.string.rdp_shortcuts)) { tools = false; shortcuts = true },
-                            RdpToolAction(R.drawable.ic_share, stringResource(R.string.rdp_send)) { tools = false; sendMenu = true },
-                            RdpToolAction(R.drawable.ic_rdp_rotate, stringResource(R.string.rdp_rotate_display)) { tools = false; rotateDisplay() },
-                        ))
-                        if (running.quality == RdpQuality.ADAPTIVE) {
-                            Text(stringResource(R.string.rdp_scale), style = Styles.section)
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RdpScale.entries.forEach { option ->
-                                    FilterChip(
-                                        selected = scaleOption == option,
-                                        onClick = {
-                                            scaleOption = option
-                                            displayPrefs.edit().putInt("scale", option.ordinal).apply()
-                                            running.setScale(resolveScale(running.quality),
-                                                resources.displayMetrics.density.takeIf { option == RdpScale.AUTO })
-                                        },
-                                        label = { Text(stringResource(option.title)) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Group {
-                        SwitchRow(
-                            title = stringResource(R.string.rdp_auto_keyboard),
-                            hint = stringResource(R.string.rdp_auto_keyboard_hint),
-                            checked = autoKeyboard,
-                            onCheckedChange = {
-                                autoKeyboard = it
-                                displayPrefs.edit().putBoolean("auto_keyboard", it).apply()
-                            },
-                        )
-                        ActionRow(stringResource(R.string.rdp_gestures), onClick = { tools = false; help = true })
-                        ActionRow(stringResource(R.string.rdp_statistics), onClick = { tools = false; statistics = true })
-                    }
-                    OutlinedButton(onClick = { tools = false; confirmDisconnect = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.rdp_disconnect), color = Palette.danger)
-                    }
                 }
             }
             if (confirmDisconnect) AlertDialog(onDismissRequest = { confirmDisconnect = false },
@@ -813,12 +871,6 @@ class RdpActivity : ComponentActivity() {
                 text = { Text(stringResource(R.string.mobile_disconnect_body), modifier = Modifier.verticalScroll(rememberScrollState())) },
                 confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { closing = true; confirmDisconnect = false; running.close(); finish() }) { Text(stringResource(R.string.rdp_disconnect), color = Palette.danger) } },
                 dismissButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { confirmDisconnect = false }) { Text(stringResource(R.string.settings_cancel)) } })
-            if (help) AlertDialog(onDismissRequest = { help = false },
-                title = { Text(stringResource(R.string.rdp_gestures)) },
-                text = { Text(stringResource(R.string.rdp_gestures_hint), modifier = Modifier.verticalScroll(rememberScrollState())) },
-                confirmButton = { TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = { help = false }) { Text(stringResource(android.R.string.ok)) } })
-            if (shortcuts) RdpShortcutDialog(running) { shortcuts = false }
-            if (statistics) RdpStatisticsDialog(running) { statistics = false }
         } else {
             Column(Modifier.fillMaxSize().background(Palette.ground).safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -867,7 +919,6 @@ class RdpActivity : ComponentActivity() {
                             }
                         }) { Text(stringResource(R.string.rdp_clear_credentials)) }
                 }
-                net.calabi.app.ui.LinkRow(stringResource(R.string.rdp_connection_options), stringResource(quality.title), onClick = { if (!busy) connectionOptions = true })
                 if (BuildConfig.FILE_TRANSFER_ENABLED) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = allowFileCopy, enabled = !busy, onCheckedChange = { allowFileCopy = it })
                     Text(stringResource(R.string.rdp_allow_file_copy))
@@ -904,8 +955,9 @@ class RdpActivity : ComponentActivity() {
                         portPrefs.edit().putInt(store.file(identity, target!!.getString("device_key")).name, connectionPort).apply()
                         pendingSave = if (rememberPassword) RdpCredentials(user.trim(), domain.trim(), password) else null
                         lastPlayAudio = playAudio
+                        val (vw, vh) = initialViewport()
                         val connection = RdpSession(result.json(), quality, hardware, playAudio, resolveScale(quality),
-                            resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO })
+                            resources.displayMetrics.density.takeIf { scaleOption == RdpScale.AUTO }, vw, vh)
                         playAudio = false
                         fileClipboard = false
                         session = connection
@@ -949,7 +1001,7 @@ class RdpActivity : ComponentActivity() {
                 }
                 Text(stringResource(R.string.rdp_scale_hint), style = Styles.hint)
                 Row {
-                    Checkbox(checked = hardware && quality != RdpQuality.ADAPTIVE, enabled = !busy && quality != RdpQuality.ECONOMY && quality != RdpQuality.ADAPTIVE && RdpHardware.decoder.isNotEmpty(), onCheckedChange = {
+                    Checkbox(checked = hardware && quality != RdpQuality.ECONOMY, enabled = !busy && quality != RdpQuality.ECONOMY && RdpHardware.decoder.isNotEmpty(), onCheckedChange = {
                         hardware = it; displayPrefs.edit().putBoolean("hardware", it).apply()
                     })
                     Text(stringResource(R.string.rdp_hardware_prefer), modifier = Modifier.weight(1f).padding(top = 12.dp))
@@ -962,8 +1014,9 @@ class RdpActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun RdpStatisticsDialog(running: RdpSession, onDismiss: () -> Unit) {
+    private fun RdpStatisticsOverlay(running: RdpSession, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
         val graphics by running.graphics.collectAsState()
+        val activeQuality by running.currentQuality.collectAsState()
         var sample by remember(running) { mutableStateOf(LongArray(0)) }
         var rates by remember(running) { mutableStateOf<RdpRates?>(null) }
         LaunchedEffect(running) {
@@ -974,36 +1027,116 @@ class RdpActivity : ComponentActivity() {
                 delay(1000)
             }
         }
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.rdp_statistics)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(running.quality.title))
-                    rates?.let {
-                        Text(stringResource(R.string.rdp_statistics_rates, it.framesPerSecond, it.megabitsPerSecond))
-                    }
-                    if (sample.size >= 8) Text(
-                        stringResource(R.string.rdp_statistics_value, sample[0], sample[1], sample[7] / 1000),
-                    )
+        Surface(
+            modifier = modifier
+                .widthIn(min = 164.dp, max = 212.dp)
+                .consumeControlTouches(),
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xD9111C2E),
+            border = BorderStroke(1.dp, Color(0xFF405777)),
+            shadowElevation = 6.dp,
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
-                        stringResource(
+                        text = stringResource(R.string.rdp_statistics),
+                        color = Color(0xFFE3EAF8),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .clickable(role = Role.Button, onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.rdp_info_close),
+                            tint = Color(0xFFAEBFD7),
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF293951), thickness = 1.dp)
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_info_resolution),
+                        value = if (sample.size >= 2) RdpRates.formatResolution(sample[0], sample[1]) else "—",
+                    )
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_info_fps),
+                        value = RdpRates.formatFps(rates?.framesPerSecond),
+                    )
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_info_bitrate),
+                        value = RdpRates.formatBitrate(rates?.megabitsPerSecond),
+                    )
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_quality),
+                        value = stringResource(activeQuality.title),
+                    )
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_info_graphics),
+                        value = stringResource(
                             when (graphics) {
                                 1 -> R.string.rdp_graphics_gfx
                                 2 -> R.string.rdp_graphics_hardware
                                 3 -> R.string.rdp_graphics_fallback
-                                else -> R.string.rdp_graphics_classic
+                                else -> R.string.rdp_info_graphics_classic
                             },
                         ),
-                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    RdpInfoRow(
+                        label = stringResource(R.string.rdp_info_duration),
+                        value = RdpRates.formatDuration(sample.getOrNull(7)),
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), onClick = onDismiss) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-        )
+            }
+        }
+    }
+
+    @Composable
+    private fun RdpInfoRow(label: String, value: String) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = Color(0xFF9BB1CF),
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = value,
+                color = Color(0xFFE3EAF8),
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

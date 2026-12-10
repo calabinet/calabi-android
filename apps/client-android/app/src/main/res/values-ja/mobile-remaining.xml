@@ -145,7 +145,7 @@
     <string name="rdp_quality_balanced">バランス</string>
     <string name="rdp_quality_detail">高精細</string>
     <string name="rdp_quality_hint">データ節約：960 × 540、16 ビット、最大 15 fps。バランス：1280 × 720、最大 30 fps。高精細：1920 × 1080、最大 60 fps。接続時に適用され、コンピューターが別の形式を選ぶ場合があります。</string>
-    <string name="rdp_statistics">接続の詳細</string>
+    <string name="rdp_statistics">接続情報</string>
     <string name="rdp_statistics_value">デスクトップ：%1$d × %2$d\n接続時間：%3$d 秒</string>
     <string name="rdp_graphics_classic">互換グラフィックス · ソフトウェアデコード。フレームレートは表示上限であり、コンピューターやネットワークに依存します。</string>
     <string name="rdp_connect_timeout">30 秒以内にデスクトップを取得できませんでした。コンピューターが起動しており、リモートデスクトップが有効か確認して再接続してください。</string>
@@ -448,4 +448,11 @@
     <string name="rdp_send_download_hint">ファイルを選んで「送信」をタップするとパソコンの「ダウンロード/Calabi」に直接保存します。既存ファイルは上書きせず、同名の場合は番号を付けます。 1 ファイル最大 100 MiB。</string>
     <string name="rdp_send_preparing">ファイルを準備中…</string>
     <string name="rdp_send_hide_progress">進捗を非表示</string>
+    <string name="rdp_info_close">接続情報を閉じる</string>
+    <string name="rdp_info_resolution">解像度</string>
+    <string name="rdp_info_fps">フレームレート</string>
+    <string name="rdp_info_bitrate">受信レート</string>
+    <string name="rdp_info_graphics">グラフィックス</string>
+    <string name="rdp_info_duration">接続時間</string>
+    <string name="rdp_info_graphics_classic">互換グラフィックス</string>
 </resources>
