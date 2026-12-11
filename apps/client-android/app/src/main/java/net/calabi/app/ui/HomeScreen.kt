@@ -94,8 +94,15 @@ fun HomeScreen(onConnect: () -> Unit, onDisconnect: () -> Unit, onSignedOut: () 
     var fileReview by rememberSaveable { mutableStateOf(false) }
     var fileSending by remember { mutableStateOf(false) }
     val pendingIncomingFileCount by CoreClient.pendingIncomingFileCount.collectAsState()
+    val vpnStateVersion by net.calabi.app.CalabiVpnService.stateVersion.collectAsState()
     val screenState = rememberSaveableStateHolder()
     var settingsDetail by remember { mutableStateOf(false) }
+    LaunchedEffect(vpnStateVersion) {
+        if (vpnStateVersion > 0) {
+            model.refreshLive()
+            if (model.connected && model.connection?.state == "connected") model.refreshNodes()
+        }
+    }
     LaunchedEffect(tab, route, sheet, fileSending, model.mode, model.server, model.activeOrgId) {
         model.actions.dismissSuccess()
     }

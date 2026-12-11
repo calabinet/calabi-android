@@ -22,12 +22,15 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,11 +72,13 @@ class CalabiVpnService : VpnService() {
         goForeground()
         app.vpnService = this
         AppPrefs.markVpnUp(this)
+        notifyStateChanged()
         watchNetworks()
         watchFileRequests()
         worker.execute {
             try {
                 app.core.connect()
+                notifyStateChanged()
             } catch (e: Exception) {
                 Log.w(TAG, "connect failed: ${e.message}")
                 main.post { disconnect() }
@@ -107,6 +112,7 @@ class CalabiVpnService : VpnService() {
         val pfd = builder.establish()
             ?: throw IllegalStateException("VPN permission is not granted")
         established = true
+        notifyStateChanged()
         return pfd.detachFd()
     }
 
@@ -126,6 +132,7 @@ class CalabiVpnService : VpnService() {
             app.vpnService = null
         }
         worker.shutdown()
+        notifyStateChanged()
         ConnectTileService.refresh(this)
         super.onDestroy()
     }
@@ -137,12 +144,15 @@ class CalabiVpnService : VpnService() {
         AppPrefs.markVpnDown(this)
         stopWatchingNetworks()
         established = false
+        notifyStateChanged()
         worker.execute {
             app.core.disconnect()
+            notifyStateChanged()
             main.post {
                 if (app.vpnService === this) app.vpnService = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
+                notifyStateChanged()
                 ConnectTileService.refresh(this)
             }
         }
@@ -252,6 +262,13 @@ class CalabiVpnService : VpnService() {
         private const val NOTIFICATION_ID = 1
         private const val INITIAL_REPLAY_MS = 1500L
         private const val ACTION_DISCONNECT = "net.calabi.app.DISCONNECT"
+        private val stateCounter = AtomicInteger(0)
+        private val mutableStateVersion = MutableStateFlow(0)
+        val stateVersion = mutableStateVersion.asStateFlow()
+
+        private fun notifyStateChanged() {
+            mutableStateVersion.value = stateCounter.incrementAndGet()
+        }
 
         /** Starts the VPN. The caller has already obtained VpnService.prepare consent. */
         fun connect(context: Context) {
