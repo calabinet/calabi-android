@@ -20,10 +20,10 @@ internal enum class RdpScale(val title: Int, val percent: Int) {
         }
         val width = if (quality == RdpQuality.ADAPTIVE && viewportWidth > 0) viewportWidth else quality.width
         val height = if (quality == RdpQuality.ADAPTIVE && viewportHeight > 0) viewportHeight else quality.height
-        // Density alone can turn a wide phone into a 600-DIP-high Windows desktop.
-        // Keep room for desktop application windows and the taskbar where resolution permits.
+        // Density alone can turn a wide phone into a cramped Windows desktop.
+        // Keep at least a 1024x680 logical workspace (matches Windows 1080p@150% with top corner clearance).
         return listOf(200, 150, 125, 100).firstOrNull {
-            it <= preferred && width.toLong() * 100 >= 1024L * it && height.toLong() * 100 >= 800L * it
+            it <= preferred && width.toLong() * 100 >= 1024L * it && height.toLong() * 100 >= 680L * it
         } ?: 100
     }
 

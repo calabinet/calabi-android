@@ -35,7 +35,7 @@ internal object RdpImeLayout {
 
     /**
      * Predict the exact RdpView viewport size for the target orientation before connecting,
-     * deducting display cutout insets and right-edge rounded-corner clearance so the initial
+     * deducting display cutout insets and top-edge rounded-corner clearance so the initial
      * RDP handshake matches the settled view size without triggering a second DISP resize.
      */
     fun initialViewportSize(
@@ -47,18 +47,19 @@ internal object RdpImeLayout {
         cutoutTop: Int,
         cutoutRight: Int,
         cutoutBottom: Int,
-        endCornerClearancePx: Int,
+        topCornerClearancePx: Int = 0,
     ): Pair<Int, Int> {
         val fullW = if (targetPortrait) minOf(realWidth, realHeight) else maxOf(realWidth, realHeight)
         val fullH = if (targetPortrait) maxOf(realWidth, realHeight) else minOf(realWidth, realHeight)
-        val (targetLeftCutout, targetRightCutout) = when {
-            currentlyPortrait == targetPortrait -> cutoutLeft to cutoutRight
-            currentlyPortrait && !targetPortrait -> cutoutTop to cutoutBottom
-            else -> cutoutBottom to cutoutTop
+        val (targetLeftCutout, targetRightCutout, targetTopCutout) = when {
+            currentlyPortrait == targetPortrait -> Triple(cutoutLeft, cutoutRight, cutoutTop)
+            currentlyPortrait && !targetPortrait -> Triple(cutoutTop, cutoutBottom, cutoutRight)
+            else -> Triple(cutoutBottom, cutoutTop, cutoutLeft)
         }
-        val width = (fullW - targetLeftCutout.coerceAtLeast(0) - maxOf(targetRightCutout.coerceAtLeast(0), endCornerClearancePx.coerceAtLeast(0)))
+        val width = (fullW - targetLeftCutout.coerceAtLeast(0) - targetRightCutout.coerceAtLeast(0))
             .coerceAtLeast(200)
-        val height = fullH.coerceAtLeast(200)
+        val height = (fullH - maxOf(targetTopCutout.coerceAtLeast(0), topCornerClearancePx.coerceAtLeast(0)))
+            .coerceAtLeast(200)
         return width to height
     }
 }

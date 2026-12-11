@@ -36,10 +36,10 @@ class RdpImeLayoutTest {
         assertEquals(0, RdpImeLayout.effectiveKeyboardBottomPadding(0, 610, 610, 0, 1080))
     }
 
-    @Test fun initialViewportDeductsCutoutAndEndCornerClearance() {
-        // Portrait sign-in (1080x2376, top cutout 123px) -> landscape session with 48px right corner clearance.
+    @Test fun initialViewportDeductsCutoutWithoutExtraBezel() {
+        // Portrait sign-in (1080x2376, top cutout 123px) -> landscape session flush on top & right.
         assertEquals(
-            2205 to 1080,
+            2253 to 1080,
             RdpImeLayout.initialViewportSize(
                 realWidth = 1080,
                 realHeight = 2376,
@@ -49,22 +49,22 @@ class RdpImeLayoutTest {
                 cutoutTop = 123,
                 cutoutRight = 0,
                 cutoutBottom = 0,
-                endCornerClearancePx = 48,
+                topCornerClearancePx = 0,
             ),
         )
-        // Already landscape with right-side cutout (123px >= 48px clearance): do not double-deduct.
+        // Portrait target with top cutout (123px): deducts cutout only.
         assertEquals(
-            2253 to 1080,
+            1080 to 2253,
             RdpImeLayout.initialViewportSize(
-                realWidth = 2376,
-                realHeight = 1080,
-                currentlyPortrait = false,
-                targetPortrait = false,
+                realWidth = 1080,
+                realHeight = 2376,
+                currentlyPortrait = true,
+                targetPortrait = true,
                 cutoutLeft = 0,
-                cutoutTop = 0,
-                cutoutRight = 123,
+                cutoutTop = 123,
+                cutoutRight = 0,
                 cutoutBottom = 0,
-                endCornerClearancePx = 48,
+                topCornerClearancePx = 0,
             ),
         )
     }

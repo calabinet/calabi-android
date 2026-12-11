@@ -267,7 +267,6 @@ class RdpActivity : ComponentActivity() {
                 Triple(w, h, dc)
             }
             val currentlyPortrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-            val cornerClearancePx = kotlin.math.round(16f * resources.displayMetrics.density).toInt()
             val cLeft = if (cutout is android.view.DisplayCutout) cutout.safeInsetLeft
                 else (cutout as? androidx.core.view.DisplayCutoutCompat)?.safeInsetLeft ?: 0
             val cTop = if (cutout is android.view.DisplayCutout) cutout.safeInsetTop
@@ -285,7 +284,7 @@ class RdpActivity : ComponentActivity() {
                 cutoutTop = cTop,
                 cutoutRight = cRight,
                 cutoutBottom = cBottom,
-                endCornerClearancePx = cornerClearancePx,
+                topCornerClearancePx = 0,
             )
         }
         fun resolveScale(targetQuality: RdpQuality): Int {
@@ -640,9 +639,9 @@ class RdpActivity : ComponentActivity() {
             val safeRightPx = WindowInsets.safeDrawing.getRight(density, layoutDirection)
             val safeTopPx = WindowInsets.safeDrawing.getTop(density)
             val safeBottomPx = WindowInsets.safeDrawing.getBottom(density)
-            val cornerClearancePx = with(density) { 16.dp.roundToPx() }
             val startPadding = with(density) { safeLeftPx.toDp() }
-            val endPadding = with(density) { maxOf(safeRightPx, cornerClearancePx).toDp() }
+            val topPadding = with(density) { safeTopPx.toDp() }
+            val safeEndPadding = with(density) { safeRightPx.toDp() }
             val useLegacyImeFallback = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R
             val imeBarThresholdPx = with(density) { 16.dp.roundToPx() }
             val imeFadeRangePx = with(density) { 48.dp.toPx() }
@@ -709,8 +708,7 @@ class RdpActivity : ComponentActivity() {
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    .padding(start = startPadding, end = endPadding, bottom = bottomPadding),
+                    .padding(start = startPadding, top = topPadding, end = safeEndPadding, bottom = bottomPadding),
             ) {
                 if (showStatusOverlay) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RdpIconControl(R.drawable.ic_chevron_left, stringResource(R.string.back), tint = Color.White, onClick = {

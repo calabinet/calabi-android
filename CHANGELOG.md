@@ -5,7 +5,8 @@
 - **Added** — Remote desktop resolution can be changed during a session; fit-to-display mode supports hardware video decoding.
 - **Changed** — Remote desktop controls use a translucent drawer, with connection information in an overlay panel and improved keyboard toolbar transitions.
 - **Changed** — Fit-to-display sessions negotiate their initial resolution directly and avoid a redundant first resize.
-- **Fixed** — Initial remote desktop sizing accounts for display cutouts and rounded-corner clearance so the negotiated resolution matches the visible viewport.
+- **Fixed** — Initial remote desktop sizing accounts for display cutouts without adding an extra rounded-corner border, so the negotiated resolution matches the visible viewport.
+- **Changed** — Automatic desktop scaling uses 150% for 1080p landscape sessions while retaining usable workspace on smaller displays.
 - **Fixed** — Mesh connection state refreshes immediately when the VPN connects or disconnects.
 - **Fixed** — Returning from the background restores keyboard positioning; adaptive display transitions avoid a white-screen relayout.
 - **Fixed** — Mesh discovery tolerates transient STUN failures and can recover a stuck direct path by rotating its local UDP port.
