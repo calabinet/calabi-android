@@ -37,6 +37,7 @@ Calabi for Android 让手机作为一台设备加入你的私有 WireGuard 组�
 - **自建与 calabi.net 双模式**——应用内直接扫码入网（基于 `zxing-android-embedded`，无需 Google 服务）、点击 `calabi://join` 链接，或登录 calabi.net 账号。
 - **组网文件传送**——在组网内在线设备之间互相收发文件。
 - **原生 Windows 远程桌面（RDP）**——通过组网连接自己的 Windows 桌面，支持竖屏登录、横屏全屏操作、触控板/直触模式、中文输入法以及画质档位选择。
+- **远程控制自己的电脑**——查看并控制自己的 Mac（macOS 12.3 及以上），或用高帧率连接控制自己的 Windows 电脑，对方电脑前无需有人。两项默认关闭，需在被控电脑上开启，被控电脑需要 Calabi 桌面版 3.8.0 或以上。
 - **10 种界面语言**——简体中文、繁体中文、英语、德语、西班牙语、法语、意大利语、日语、韩语、葡萄牙语。
 
 更多界面交互、远程桌面细节、多语言检查脚本及应用架构说明，见 [apps/client-android/README.md](apps/client-android/README.md)。

@@ -7,5 +7,4 @@
     <string name="rdp_zoom_in">Ingrandisci</string>
     <string name="rdp_zoom_out">Riduci</string>
     <string name="rdp_port">Porta</string>
-    <string name="rdp_port_invalid">Inserisci una porta da 1 a 65535.</string>
 </resources>

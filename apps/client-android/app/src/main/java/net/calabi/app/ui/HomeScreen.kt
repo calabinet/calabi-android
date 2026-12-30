@@ -508,9 +508,13 @@ private fun DeviceRow(d: Device, first: Boolean, last: Boolean, isExit: Boolean,
                     Trailing(d)
                 }
             }
-            if (d.online && d.remoteLoginKey != null) CircleButton(R.drawable.ic_monitor, stringResource(R.string.remote_login)) {
-                context.startActivity(android.content.Intent(context, net.calabi.app.rdp.RdpActivity::class.java)
-                    .putExtra("overlay", d.overlay).putExtra("device_key", d.remoteLoginKey))
+            val windowsKey = d.remoteLoginKey ?: d.remoteWinKey
+            if (d.online && windowsKey != null) CircleButton(R.drawable.ic_monitor, stringResource(R.string.remote_login)) {
+                context.startActivity(net.calabi.app.macremote.RemoteModes.windowsIntent(context, d.overlay, windowsKey,
+                    d.name, rdp = d.remoteLoginKey != null, frame = d.remoteWinKey != null))
+            } else if (d.online && d.remoteMacKey != null) CircleButton(R.drawable.ic_laptop, stringResource(R.string.remote_login)) {
+                context.startActivity(android.content.Intent(context, net.calabi.app.macremote.MacRemoteActivity::class.java)
+                    .putExtra("overlay", d.overlay).putExtra("device_key", d.remoteMacKey).putExtra("device_name", d.name))
             } else Glyph(R.drawable.ic_chevron_right, Palette.muted, 16.dp)
         }
         if (!last) RowDivider(start = 68.dp)

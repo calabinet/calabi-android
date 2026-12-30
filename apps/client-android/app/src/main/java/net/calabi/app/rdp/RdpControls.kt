@@ -21,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -168,6 +170,7 @@ internal fun RdpKeyboardBar(
     onSend: () -> Unit,
     onHide: () -> Unit,
 ) {
+    var showFnKeys by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -198,17 +201,47 @@ internal fun RdpKeyboardBar(
                     }
                 }
             }
-            listOf(
-                "Esc" to 0x01,
-                "Tab" to 0x0f,
-                "Enter" to 0x1c,
-                "⌫" to 0x0e,
-                "←" to 0x14b,
-                "↑" to 0x148,
-                "↓" to 0x150,
-                "→" to 0x14d,
-                "Del" to 0x153,
-            ).forEach { (label, scan) ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (showFnKeys) Palette.accentSoft else Palette.surface,
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { showFnKeys = !showFnKeys },
+            ) {
+                Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text("Fn", fontSize = 12.sp, color = if (showFnKeys) Palette.accent else Palette.ink)
+                }
+            }
+            val actionKeys = if (showFnKeys) {
+                listOf(
+                    "F1" to 0x3b,
+                    "F2" to 0x3c,
+                    "F3" to 0x3d,
+                    "F4" to 0x3e,
+                    "F5" to 0x3f,
+                    "F6" to 0x40,
+                    "F7" to 0x41,
+                    "F8" to 0x42,
+                    "F9" to 0x43,
+                    "F10" to 0x44,
+                    "F11" to 0x57,
+                    "F12" to 0x58,
+                )
+            } else {
+                listOf(
+                    "Esc" to 0x01,
+                    "Tab" to 0x0f,
+                    "Enter" to 0x1c,
+                    "⌫" to 0x0e,
+                    "←" to 0x14b,
+                    "↑" to 0x148,
+                    "↓" to 0x150,
+                    "→" to 0x14d,
+                    "Del" to 0x153,
+                )
+            }
+            actionKeys.forEach { (label, scan) ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Palette.surface,
@@ -303,11 +336,11 @@ internal fun RdpToolGrid(actions: List<RdpToolAction>) {
     }
 }
 
-private fun RdpQuality.drawerLabel(base: String): String = when (this) {
-    RdpQuality.ADAPTIVE -> base
-    RdpQuality.ECONOMY -> "$base 540p"
-    RdpQuality.BALANCED -> "$base 720p"
-    RdpQuality.DETAIL -> "$base 1080p"
+private fun RdpQuality.drawerDetail(): String? = when (this) {
+    RdpQuality.ADAPTIVE -> null
+    RdpQuality.ECONOMY -> "540p"
+    RdpQuality.BALANCED -> "720p"
+    RdpQuality.DETAIL -> "1080p"
 }
 
 private object RdpGlass {
@@ -328,6 +361,70 @@ private object RdpGlass {
     val dangerText = Color(0xFFFFB4A5)
     val dangerBorder = Color(0x6BFFB4A5)
     val dangerBg = Color(0x2EB42318)
+}
+
+/** One box of [RemoteOptionGroup]; [detail] goes on a second line. */
+internal data class RemoteOption(val label: String, val selected: Boolean, val detail: String? = null, val action: () -> Unit)
+
+/**
+ * One setting of a session drawer. Every box has the same size, in every setting: they stand in the
+ * columns of the tool grid above instead of being as wide as their text.
+ */
+@Composable
+internal fun RemoteOptionGroup(title: String, enabled: Boolean, options: List<RemoteOption>) {
+    val columns = if (LocalDensity.current.fontScale > 1.2f) 2 else 3
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = Styles.sectionLabel, color = RdpGlass.muted, modifier = Modifier.padding(bottom = 2.dp))
+        options.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { option ->
+                    val ink = if (!enabled) RdpGlass.disabled else if (option.selected) RdpGlass.accentText else RdpGlass.chipText
+                    Surface(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (option.selected) RdpGlass.accentBg else RdpGlass.chipBg,
+                        border = BorderStroke(1.dp, if (option.selected) RdpGlass.accentBorder else RdpGlass.cardBorder),
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(selected = option.selected, enabled = enabled, role = Role.RadioButton, onClick = option.action)
+                                .padding(horizontal = 4.dp, vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(option.label, color = ink, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            option.detail?.let {
+                                Text(it, color = if (enabled && !option.selected) RdpGlass.muted else ink, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** The picture settings both drawers have. */
+@Composable
+internal fun RemotePictureOptions(
+    enabled: Boolean,
+    quality: RdpQuality,
+    scaleOption: RdpScale,
+    onSelectQuality: (RdpQuality) -> Unit,
+    onSelectScale: (RdpScale) -> Unit,
+    showScale: Boolean = true,
+) {
+    RemoteOptionGroup(stringResource(R.string.rdp_quality), enabled,
+        listOf(RdpQuality.ADAPTIVE, RdpQuality.ECONOMY, RdpQuality.BALANCED, RdpQuality.DETAIL).map { option ->
+            RemoteOption(stringResource(option.title), quality == option, option.drawerDetail()) { onSelectQuality(option) }
+        })
+    if (!showScale) return
+    HorizontalDivider(color = RdpGlass.divider, thickness = 1.dp)
+    RemoteOptionGroup(stringResource(R.string.rdp_scale), enabled,
+        RdpScale.entries.map { option -> RemoteOption(stringResource(option.title), scaleOption == option) { onSelectScale(option) } })
 }
 
 @Composable
@@ -375,7 +472,6 @@ private fun RdpGlassToolGrid(actions: List<RdpToolAction>) {
 }
 
 /** Unified dark frosted-glass control drawer: slides from right in landscape, from bottom in portrait. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoxScope.RdpRightDrawer(
     visible: Boolean,
@@ -577,70 +673,8 @@ internal fun BoxScope.RdpRightDrawer(
                             color = RdpGlass.card,
                             border = BorderStroke(1.dp, RdpGlass.cardBorder),
                         ) {
-                            val chipColors = FilterChipDefaults.filterChipColors(
-                                containerColor = RdpGlass.chipBg,
-                                labelColor = RdpGlass.chipText,
-                                selectedContainerColor = RdpGlass.accentBg,
-                                selectedLabelColor = RdpGlass.accentText,
-                                disabledContainerColor = RdpGlass.chipBg,
-                                disabledLabelColor = RdpGlass.disabled,
-                                disabledSelectedContainerColor = RdpGlass.accentBg,
-                            )
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.rdp_quality), style = Styles.sectionLabel, color = RdpGlass.muted)
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    listOf(
-                                        RdpQuality.ADAPTIVE,
-                                        RdpQuality.ECONOMY,
-                                        RdpQuality.BALANCED,
-                                        RdpQuality.DETAIL,
-                                    ).forEach { option ->
-                                        val selected = quality == option
-                                        FilterChip(
-                                            selected = selected,
-                                            enabled = ready,
-                                            onClick = { onSelectQuality(option) },
-                                            colors = chipColors,
-                                            border = FilterChipDefaults.filterChipBorder(
-                                                enabled = ready,
-                                                selected = selected,
-                                                borderColor = RdpGlass.cardBorder,
-                                                selectedBorderColor = RdpGlass.accentBorder,
-                                            ),
-                                            label = { Text(option.drawerLabel(stringResource(option.title))) },
-                                            modifier = Modifier.heightIn(min = 48.dp),
-                                        )
-                                    }
-                                }
-                                HorizontalDivider(color = RdpGlass.divider, thickness = 1.dp)
-                                Text(stringResource(R.string.rdp_scale), style = Styles.sectionLabel, color = RdpGlass.muted)
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    RdpScale.entries.forEach { option ->
-                                        val selected = scaleOption == option
-                                        FilterChip(
-                                            selected = selected,
-                                            enabled = ready,
-                                            onClick = { onSelectScale(option) },
-                                            colors = chipColors,
-                                            border = FilterChipDefaults.filterChipBorder(
-                                                enabled = ready,
-                                                selected = selected,
-                                                borderColor = RdpGlass.cardBorder,
-                                                selectedBorderColor = RdpGlass.accentBorder,
-                                            ),
-                                            label = { Text(stringResource(option.title)) },
-                                            modifier = Modifier.heightIn(min = 48.dp),
-                                        )
-                                    }
-                                }
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                RemotePictureOptions(ready, quality, scaleOption, onSelectQuality, onSelectScale)
                             }
                         }
                         Surface(

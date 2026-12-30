@@ -24,6 +24,8 @@ class RdpRatesTest {
         assertEquals("1920 × 1080", RdpRates.formatResolution(1920, 1080))
         assertEquals("—", RdpRates.formatResolution(0, 1080))
         assertEquals("59.5 fps", RdpRates.formatFps(59.5))
+        assertEquals("59.5@60 fps", RdpRates.formatFps(59.5, 60))
+        assertEquals("59.5 fps", RdpRates.formatFps(59.5, 0))
         assertEquals("—", RdpRates.formatFps(null))
         assertEquals("—", RdpRates.formatFps(-1.0))
         assertEquals("450 Kbps", RdpRates.formatBitrate(0.45))

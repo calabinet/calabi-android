@@ -86,12 +86,12 @@
     <string name="files_error_stale">Dieser Eintrag ist nicht mehr verfügbar. Aktualisieren Sie die Liste und versuchen Sie es erneut.</string>
     <string name="files_error_interrupted">Übertragung unterbrochen. Sie können es erneut versuchen.</string>
     <string name="files_error_generic">Aktion fehlgeschlagen. Erneut versuchen; bei anhaltendem Problem Diagnoselogs prüfen.</string>
-    <string name="rdp_preview_title">Remotedesktop</string>
     <string name="rdp_original_pixels">Originalpixel (1:1)</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">Nächste Taste oder Klick</string>
     <string name="rdp_retry">Erneut versuchen</string>
     <string name="remote_login">Remote-Anmeldung</string>
+    <string name="rdp_disabled">Remotedesktop ist auf dem Ziel-PC deaktiviert\nAktivieren Sie auf dem Ziel-PC unter Einstellungen → System → Remotedesktop den Remotedesktop und versuchen Sie es erneut.</string>
     <string name="rdp_certificate_missing">Der Computer hat keine verifizierte RDP-Identität bereitgestellt. Seinen Calabi-Dienst aktualisieren und Remotedesktop aktivieren.</string>
     <string name="rdp_windows_required">Ein Windows-Gerät mit Unterstützung als Remotedesktop-Host wählen.</string>
     <string name="rdp_auth_failed">Windows-Anmeldung fehlgeschlagen. Benutzername, Domäne und Kontopasswort prüfen (keine PIN).</string>
@@ -129,7 +129,6 @@
     <string name="rdp_fit">Einpassen</string>
     <string name="rdp_gestures">Gesten</string>
     <string name="rdp_gestures_hint">Direkttouch: Tippen, wischen zum nativen Scrollen in Windows oder lang drücken für Rechtsklick. Mit zwei Fingern zoomen und gleichzeitig verschieben oder mit drei Fingern verschieben. Im Trackpad-Modus steuert ein beschleunigter Zeiger: Tippen für Linksklick, lang drücken oder Zwei-Finger-Tipp für Rechtsklick, Zwei-Finger-Ziehen für sanftes Scrollen und Doppeltipp-Ziehen zum Halten. Den Eckknopf an den Rand ziehen.</string>
-    <string name="rdp_username">Windows-Benutzername</string>
     <string name="rdp_domain">Domäne (optional)</string>
     <string name="rdp_background_expired">Sitzung nach 60 Sekunden im Hintergrund beendet. Zum Fortfahren neu verbinden.</string>
     <string name="rdp_identity_changed">Geräteidentität oder Mesh-Verbindung geändert. Netzwerk prüfen und neu verbinden.</string>

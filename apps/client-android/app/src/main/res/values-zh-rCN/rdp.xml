@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rdp_preview_title">远程桌面</string>
     <string name="rdp_original_pixels">原始像素（1:1）</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">用于下一次按键或点击</string>
     <string name="rdp_retry">重试</string>
     <string name="remote_login">远程登录</string>
+    <string name="rdp_disabled">对方尚未开启 Windows 远程桌面\n请在对方电脑的「设置 → 系统 → 远程桌面」中开启远程桌面，然后重试。</string>
     <string name="rdp_certificate_missing">电脑尚未提供已验证的远程桌面身份，请更新电脑上的 Calabi 服务并启用远程桌面。</string>
     <string name="rdp_windows_required">请选择支持远程桌面主机功能的 Windows 设备。</string>
     <string name="rdp_auth_failed">Windows 登录失败，请检查用户名、域和账号密码（不是 PIN）。</string>
@@ -43,7 +43,6 @@
     <string name="rdp_fit">适应</string>
     <string name="rdp_gestures">手势</string>
     <string name="rdp_gestures_hint">直触模式：单指轻点、直接滑动滚动网页或列表，长按弹出右键菜单。双指捏合可同时缩放并移动画面，放大后也可用三指直接平移。切换触控板模式可使用带速度加速的精准光标：轻点左键、长按或双指轻点右键、双指滑动带惯性滚轮、双击拖动按住左键。悬浮按钮可拖动吸附屏幕左右边缘。</string>
-    <string name="rdp_username">Windows 用户名</string>
     <string name="rdp_domain">域（可选）</string>
     <string name="rdp_background_expired">会话已在后台超过 60 秒并断开，请重新连接。</string>
     <string name="rdp_identity_changed">设备身份或组网连接已变化，请检查网络后重新连接。</string>

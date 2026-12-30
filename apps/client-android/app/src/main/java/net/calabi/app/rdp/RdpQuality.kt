@@ -9,6 +9,9 @@ internal enum class RdpQuality(val title: Int, val width: Int, val height: Int, 
     DETAIL(R.string.rdp_quality_detail, 1920, 1080, 32, 16),
     ADAPTIVE(R.string.rdp_quality_adaptive, 1280, 720, 32, 33);
 
+    /** The presentation limit [frameMs] stands for. */
+    val frameLimit: Int get() = when (this) { ECONOMY -> 15; DETAIL -> 60; BALANCED, ADAPTIVE -> 30 }
+
     companion object {
         fun from(value: Int) = entries.getOrElse(value) { BALANCED }
     }

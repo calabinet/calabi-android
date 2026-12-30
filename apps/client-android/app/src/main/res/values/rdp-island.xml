@@ -7,5 +7,4 @@
     <string name="rdp_zoom_in">Zoom in</string>
     <string name="rdp_zoom_out">Zoom out</string>
     <string name="rdp_port">Port</string>
-    <string name="rdp_port_invalid">Enter a port from 1 to 65535.</string>
 </resources>

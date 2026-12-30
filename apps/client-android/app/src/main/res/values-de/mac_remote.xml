@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mac_remote_account">Mac-Konto</string>
+    <string name="mac_remote_login_hint">Melden Sie sich mit Ihrem macOS-Kontonamen und Passwort an. Der Bildschirm Ihres Mac bleibt während der Sitzung verdeckt und wird beim Beenden gesperrt.</string>
+    <string name="mac_remote_connecting">Verbindung zum Mac…</string>
+    <string name="mac_remote_mesh_disconnected">Stellen Sie zuerst eine Verbindung zum Mesh her.</string>
+    <string name="mac_remote_target_unavailable">Dieser Mac ist für die Fernsteuerung nicht verfügbar.</string>
+    <string name="mac_remote_unlock">Mac entsperren</string>
+    <string name="mac_remote_unlock_failed">Der Mac konnte nicht entsperrt werden.</string>
+    <string name="mac_remote_lid_closed">Der Mac ist zugeklappt und läuft im Batteriebetrieb, daher bleibt sein Bildschirm aus: Das Bild wird nicht aktualisiert, und auch die Passworteingabe entsperrt ihn nicht. Schließen Sie das Netzteil an oder klappen Sie ihn auf.</string>
+    <string name="mac_remote_locked_hint">Dieser Mac ist gesperrt. Öffnen Sie die Steuerung zum Entsperren.</string>
+    <string name="mac_remote_ended">Fernsitzung beendet.</string>
+    <string name="mac_remote_err_wrong_password">Falsches Mac-Konto oder Passwort.</string>
+    <string name="mac_remote_err_too_many_attempts">Zu viele falsche Passwörter. Versuchen Sie es in 5 Minuten erneut.</string>
+    <string name="mac_remote_err_refused">Die Fernsteuerung ist auf diesem Mac deaktiviert.</string>
+    <string name="mac_remote_err_permissions">Auf diesem Mac fehlen Berechtigungen für Bildschirmaufnahme oder Bedienungshilfen.</string>
+    <string name="mac_remote_err_other_user">Auf diesem Mac ist derzeit ein anderer Benutzer angemeldet.</string>
+    <string name="mac_remote_err_busy">Auf diesem Mac läuft bereits eine andere Fernsteuerungssitzung.</string>
+    <string name="mac_remote_err_login_window">Auf diesem Mac ist kein Benutzer angemeldet. Melden Sie sich zuerst am Mac an.</string>
+    <string name="mac_remote_err_disconnected">Die Verbindung zum Mac wurde unterbrochen.</string>
+    <string name="mac_remote_display_label">Bildschirm</string>
+    <string name="mac_remote_ctrl_as_cmd">Strg als Befehlstaste (⌘) verwenden</string>
+    <string name="mac_remote_ctrl_as_cmd_hint">Für externe Tastaturen: Strg+C/V/A wirken auf dem Mac wie ⌘C/V/A</string>
+    <string name="mac_remote_login_waking">Verbinde… Das Aufwecken des Mac-Bildschirms kann einige Sekunden dauern.</string>
+    <string name="mac_remote_login_manual">Anmeldefenster zeigen und selbst anmelden</string>
+    <string name="mac_remote_err_login_window_off">Die Fernanmeldung im Anmeldefenster ist auf diesem Mac deaktiviert.</string>
+    <string name="mac_remote_err_screen_sharing_off">Die macOS-Bildschirmfreigabe ist auf diesem Mac deaktiviert (Systemeinstellungen > Allgemein > Teilen).</string>
+    <string name="mac_remote_err_handover_timeout">Zeitüberschreitung beim Wechsel zum Mac-Schreibtisch.</string>
+    <string name="mac_remote_connecting_named">Verbinde mit %1$s…</string>
+    <string name="mac_remote_handover_hint">Ein frisch angemeldeter Mac lädt zuerst den Schreibtisch (meist 20 bis 40 Sekunden); der Mac-Bildschirm bleibt dabei schwarz.</string>
+    <string name="mac_remote_login_manual_hint">Automatische Anmeldung fehlgeschlagen. Tippen Sie im Bild auf den Benutzer und geben Sie das Passwort ein.</string>
+    <string name="mac_remote_audio_not_muted">Die Lautsprecher dieses Mac können nicht stummgeschaltet werden; der Ton läuft auf beiden Geräten.</string>
+    <string name="mac_remote_audio_unsupported">Auf diesem Mac läuft eine Version vor macOS 13; Ton kann nicht gesendet werden.</string>
+    <string name="mac_remote_audio_failed">Der Ton dieses Mac konnte nicht gesendet werden. Bild und Steuerung sind nicht betroffen.</string>
+    <string name="mac_remote_audio_old_mac">Auf diesem Mac läuft eine ältere Calabi-Version ohne Tonübertragung. Nach einem Update verfügbar.</string>
+    <string name="mac_remote_audio_no_decoder">Dieses Gerät kann den Ton des entfernten Mac nicht dekodieren.</string>
+    <string name="mac_remote_fps120_title">Auf 120 fps wechseln?</string>
+    <string name="mac_remote_fps120_body">120 fps erfordert eine hohe Netzwerkbandbreite und -stabilität und kann über WLAN ruckeln oder Frames verlieren. Für den Alltag und Webvideos werden 60 fps empfohlen. Trotzdem auf 120 fps wechseln?</string>
+    <string name="mac_remote_fps120_confirm">Wechseln</string>
+    <string name="mac_remote_codec">Videocodec</string>
+    <string name="mac_remote_codec_auto">Automatisch</string>
+    <string name="mac_remote_codec_hint">Aktiv: %1$s. Wechsel ohne neue Verbindung.</string>
+    <string name="mac_remote_codec_v1_hint">Der entfernte Mac verwendet das alte H.264-Protokoll.</string>
+    <string name="mac_remote_codec_unsupported_both">Weder dieses Gerät noch der entfernte Mac unterstützt %1$s.</string>
+    <string name="mac_remote_codec_unsupported_controller">Dieses Gerät unterstützt kein %1$s-Hardwaredekodieren.</string>
+    <string name="mac_remote_codec_unsupported_host">Der entfernte Mac unterstützt die %1$s-Kodierung nicht.</string>
+    <string name="mac_remote_codec_unsupported_v1">Der entfernte Mac unterstützt nur das alte H.264 und kann nicht zu %1$s wechseln.</string>
+    <string name="mac_remote_graphics_hw">%1$s · HW</string>
+    <string name="mac_remote_graphics_sw">%1$s · SW</string>
+    <string name="mac_remote_step_mac_connected">Mac verbunden</string>
+    <string name="mac_remote_step_mac_signin">Anmeldung am Mac</string>
+</resources>
+
+

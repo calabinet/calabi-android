@@ -64,6 +64,12 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|colorMode|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity android:name=".macremote.MacRemoteActivity" android:exported="false"
+            android:screenOrientation="userPortrait"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|colorMode|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

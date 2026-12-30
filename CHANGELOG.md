@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.7.0 — Unreleased
+
+- **Added** — Remote control of your own Mac from the phone, with touch and trackpad gestures, a keyboard bar with the Mac modifier and function keys, and sign-in from the lock screen. It must be turned on at that Mac, which needs desktop 3.8.0 and macOS 12.3 or later.
+- **Added** — A high frame rate connection to your own Windows computers, next to the existing remote desktop connection. It must be turned on at that computer, which needs desktop 3.8.0.
+- **Added** — Both carry sound and the clipboard, and can send files from the phone.
+- **Added** — A choice of video codec and of 30, 60 or 120 frames per second, with a notice when either device does not support it.
+- **Added** — A remote control session notices a lost network and reconnects by itself, and stays connected when you switch to another app for a moment.
+- **Added** — The app says so before you enter a password when Remote Desktop is turned off on the Windows computer. That computer needs desktop 3.8.0 or core 2.16.0.
+- **Changed** — Signing in to a remote computer shows its steps, and the sign-in pages share one layout.
+- **Changed** — A still picture uses almost no data.
+- **Fixed** — Devices on the same local network return to the direct local path instead of staying on a route over the internet.
+- **Changed** — Bundles Calabi core 2.16.0.
+
+Install over the existing official app to retain identity, account and settings. The package remains net.calabi.app with the established signing certificate; the version code is 3007000.
+
 ## 3.6.0 — 2026-12-10
 
 - **Added** — Remote desktop resolution can be changed during a session; fit-to-display mode supports hardware video decoding.

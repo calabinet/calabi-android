@@ -53,7 +53,6 @@ import net.calabi.app.BuildConfig
 import net.calabi.app.CoreClient
 import net.calabi.app.ui.InlineNotice
 import net.calabi.app.ui.NoticeTone
-import net.calabi.app.ui.StatusBadge
 import net.calabi.app.R
 import net.calabi.app.ui.CalabiTheme
 import net.calabi.app.ui.Palette
@@ -151,14 +150,23 @@ class RdpActivity : ComponentActivity() {
         var rememberPassword by remember { mutableStateOf(false) }
         var saved by remember { mutableStateOf(false) }
         var clearingCredentials by remember { mutableStateOf(false) }
-        var portText by rememberSaveable(overlay) { mutableStateOf("3389") }
-        val selectedPort = portText.toIntOrNull()?.takeIf { it in 1..65535 }
-        val loginPorts = target?.optJSONArray("login_ports")?.let { ports ->
-            List(ports.length()) { ports.getInt(it) }
-        }.orEmpty()
-        val authorizedPort = loginPorts.isEmpty() || selectedPort != null && selectedPort in loginPorts
+        // There is no port to type: it is 3389, unless a recent entry or what the other member
+        // authorised says otherwise.
+        fun officePort(device: JSONObject?): Int {
+            val ports = device?.optJSONArray("login_ports")?.let { values ->
+                List(values.length()) { values.getInt(it) }
+            }.orEmpty()
+            return listOf(intent.getIntExtra("port", 0), 3389)
+                .firstOrNull { it in 1..65535 && (ports.isEmpty() || it in ports) }
+                ?: ports.firstOrNull() ?: 3389
+        }
+        val selectedPort = officePort(target)
+        suspend fun remoteDesktopOff(device: JSONObject): Boolean {
+            val result = CoreClient.call("POST", "/v1/remote/rdp/switch", JSONObject()
+                .put("device_key", device.getString("device_key")).put("port", officePort(device)))
+            return result.ok && result.json().optBoolean("disabled")
+        }
         var pendingPort by remember { mutableIntStateOf(3389) }
-        val portPrefs = remember { getSharedPreferences("rdp-ports", MODE_PRIVATE) }
         var credentialMessage by remember { mutableStateOf("") }
         var pendingSave by remember { mutableStateOf<RdpCredentials?>(null) }
         var zoom by remember { mutableStateOf(1f) }
@@ -208,20 +216,17 @@ class RdpActivity : ComponentActivity() {
                 error = failed; return@LaunchedEffect
             }
             val list = result.json().optJSONArray("items")
-            target = (0 until (list?.length() ?: 0)).map { list!!.getJSONObject(it) }.firstOrNull { it.optString("overlay") == overlay &&
+            val device = (0 until (list?.length() ?: 0)).map { list!!.getJSONObject(it) }.firstOrNull { it.optString("overlay") == overlay &&
                 (intent.getStringExtra("device_key") == null || it.optString("device_key") == intent.getStringExtra("device_key")) }
-            if (target?.optBoolean("available") != true) error = getString(RdpErrors.reason(target?.optString("reason").orEmpty()))
-            val identity = credentialScope
-            if (intent.hasExtra("credential_scope") && intent.getStringExtra("credential_scope") != identity) {
-                target = null; error = getString(R.string.rdp_identity_changed)
+            if (intent.hasExtra("credential_scope") && intent.getStringExtra("credential_scope") != credentialScope) {
+                error = getString(R.string.rdp_identity_changed); return@LaunchedEffect
             }
-            val key = target?.optString("device_key").orEmpty()
-            if (identity != null && key.isNotBlank()) {
-                val grants = target?.optJSONArray("login_ports")?.let { ports -> List(ports.length()) { ports.getInt(it) } }.orEmpty()
-                val preferred = listOf(intent.getIntExtra("port", 0), portPrefs.getInt(store.file(identity, key).name, 3389))
-                portText = (preferred.firstOrNull { it in 1..65535 && (grants.isEmpty() || it in grants) }
-                    ?: grants.firstOrNull() ?: 3389).toString()
+            val reason = device?.optString("reason").orEmpty()
+            if (device != null && (device.optBoolean("available") || reason == "certificate_unavailable") && remoteDesktopOff(device)) {
+                error = getString(RdpErrors.reason("rdp_disabled")); return@LaunchedEffect
             }
+            target = device
+            if (device?.optBoolean("available") != true) error = getString(RdpErrors.reason(reason))
         }
         LaunchedEffect(needsMesh) {
             while (needsMesh) {
@@ -235,7 +240,7 @@ class RdpActivity : ComponentActivity() {
             user = ""; domain = ""; password = ""; saved = false; rememberPassword = false; credentialMessage = ""
             val identity = credentialScope
             val port = selectedPort
-            if (identity != null && deviceKey.isNotBlank() && port != null && target?.optBoolean("available") == true) {
+            if (identity != null && deviceKey.isNotBlank() && target?.optBoolean("available") == true) {
                 val loaded = withContext(Dispatchers.IO) { runCatching { store.load(identity, deviceKey, port) } }
                 loaded.onSuccess { credentials ->
                     if (credentials != null) {
@@ -909,57 +914,37 @@ class RdpActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().background(Palette.ground).safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     RdpIconControl(R.drawable.ic_chevron_left, stringResource(R.string.back), enabled = !busy, onClick = { finish() })
-                    Text(stringResource(R.string.rdp_preview_title), modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.remote_login), modifier = Modifier.weight(1f))
                     RdpIconControl(R.drawable.ic_rdp_sliders, stringResource(R.string.rdp_connection_options), enabled = !busy, onClick = { connectionOptions = true })
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), color = Palette.accentSoft) {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { net.calabi.app.ui.Glyph(R.drawable.ic_monitor, Palette.accent, 24.dp) }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(target?.optString("name") ?: overlay, style = Styles.section)
-                        Text(if (selectedPort != null) "$overlay:$selectedPort" else overlay, style = Styles.mono)
-                    }
-                    if (needsMesh) StatusBadge(stringResource(R.string.remote_mesh_disconnected), modifier = Modifier.widthIn(max = 128.dp))
-                }
-                OutlinedTextField(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), value = user, enabled = !busy, onValueChange = { user = it }, label = { Text(stringResource(R.string.rdp_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                net.calabi.app.macremote.RemoteDeviceHeader(target?.optString("name")?.ifBlank { null } ?: overlay, overlay, windows = true, needsMesh = needsMesh)
+                net.calabi.app.macremote.RemoteModeSwitch(overlay, frame = false, enabled = !busy)
+                OutlinedTextField(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), value = user, enabled = !busy, onValueChange = { user = it }, label = { Text(stringResource(R.string.win_remote_account)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (domain.isNotBlank()) Text(stringResource(R.string.rdp_domain) + ": " + domain, style = Styles.hint)
                 OutlinedTextField(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), value = password, enabled = !busy, onValueChange = { password = it }, label = { Text(stringResource(R.string.login_password)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = portText, onValueChange = { value -> if (value.length <= 5 && value.all(Char::isDigit)) portText = value },
-                    enabled = !busy && !clearingCredentials, isError = selectedPort == null || !authorizedPort, label = { Text(stringResource(R.string.rdp_port)) },
-                    supportingText = {
-                        if (selectedPort == null) Text(stringResource(R.string.rdp_port_invalid))
-                        else if (loginPorts.isNotEmpty()) Text(loginPorts.joinToString())
-                    },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = rememberPassword, enabled = !busy && !clearingCredentials && credentialScope != null, onCheckedChange = { rememberPassword = it })
-                    Text(stringResource(R.string.rdp_remember_password), modifier = Modifier.weight(1f))
-                    if (saved) TextButton(modifier = Modifier.heightIn(min = 48.dp),
-                        enabled = !busy && !clearingCredentials && selectedPort != null && credentialScope != null && target != null, onClick = {
-                            val forgottenPort = selectedPort ?: return@TextButton
-                            val identity = credentialScope ?: return@TextButton
-                            val deviceKey = target?.getString("device_key") ?: return@TextButton
-                            clearingCredentials = true
-                            scope.launch {
-                                try {
-                                    val result = withContext(Dispatchers.IO) { runCatching { store.forget(identity, deviceKey, forgottenPort) } }
-                                    if (result.isSuccess) { saved = false; rememberPassword = false; password = ""; credentialMessage = "" }
-                                    else credentialMessage = storageFailed
-                                } finally { clearingCredentials = false }
-                            }
-                        }) { Text(stringResource(R.string.rdp_clear_credentials)) }
-                }
-                if (BuildConfig.FILE_TRANSFER_ENABLED) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = allowFileCopy, enabled = !busy, onCheckedChange = { allowFileCopy = it })
-                    Text(stringResource(R.string.rdp_allow_file_copy))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = playAudio, enabled = !busy, onCheckedChange = { playAudio = it })
-                    Text(stringResource(R.string.rdp_play_audio))
+                net.calabi.app.macremote.RemoteOptions {
+                    net.calabi.app.macremote.RemoteOption(stringResource(R.string.rdp_remember_password), rememberPassword,
+                        enabled = !busy && !clearingCredentials && credentialScope != null, onChange = { rememberPassword = it }) {
+                        if (saved) TextButton(
+                            enabled = !busy && !clearingCredentials && credentialScope != null && target != null, onClick = {
+                                val forgottenPort = selectedPort
+                                val identity = credentialScope ?: return@TextButton
+                                val deviceKey = target?.getString("device_key") ?: return@TextButton
+                                clearingCredentials = true
+                                scope.launch {
+                                    try {
+                                        val result = withContext(Dispatchers.IO) { runCatching { store.forget(identity, deviceKey, forgottenPort) } }
+                                        if (result.isSuccess) { saved = false; rememberPassword = false; password = ""; credentialMessage = "" }
+                                        else credentialMessage = storageFailed
+                                    } finally { clearingCredentials = false }
+                                }
+                            }) { Text(stringResource(R.string.rdp_clear_credentials)) }
+                    }
+                    if (BuildConfig.FILE_TRANSFER_ENABLED)
+                        net.calabi.app.macremote.RemoteOption(stringResource(R.string.rdp_allow_file_copy), allowFileCopy, enabled = !busy, onChange = { allowFileCopy = it })
+                    net.calabi.app.macremote.RemoteOption(stringResource(R.string.rdp_play_audio), playAudio, enabled = !busy, onChange = { playAudio = it })
                 }
                 if (credentialMessage.isNotEmpty()) InlineNotice(credentialMessage, tone = NoticeTone.Error)
                 if (error.isNotEmpty()) InlineNotice(error, tone = NoticeTone.Error, actionIcon = R.drawable.ic_refresh,
@@ -968,11 +953,15 @@ class RdpActivity : ComponentActivity() {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.accent, contentColor = Color.White), enabled = !busy && !clearingCredentials && selectedPort != null && authorizedPort && user.isNotBlank() && password.isNotEmpty() && target?.optBoolean("available") == true && error.isEmpty(), onClick = {
-                    val connectionPort = selectedPort ?: return@Button
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.accent, contentColor = Color.White), enabled = !busy && !clearingCredentials && user.isNotBlank() && password.isNotEmpty() && target?.optBoolean("available") == true && error.isEmpty(), onClick = {
+                    val connectionPort = selectedPort
                     busy = true
                     scope.launch {
-                        val result = CoreClient.call("POST", "/v1/remote/rdp/prepare", JSONObject().put("device_key", target!!.getString("device_key")).put("port", connectionPort).put("copy_files", allowFileCopy))
+                        val device = target ?: run { busy = false; return@launch }
+                        if (remoteDesktopOff(device)) {
+                            busy = false; error = getString(R.string.rdp_disabled); return@launch
+                        }
+                        val result = CoreClient.call("POST", "/v1/remote/rdp/prepare", JSONObject().put("device_key", device.getString("device_key")).put("port", connectionPort).put("copy_files", allowFileCopy))
                         if (!result.ok) { busy = false; error = result.error(failed); return@launch }
                         val identity = credentialScope
                         val currentIdentity = RdpCredentialStore.scope(CoreClient.call("GET", "/v1/state").json(), BuildConfig.BFF_URL)
@@ -986,7 +975,6 @@ class RdpActivity : ComponentActivity() {
                             else saved = false
                         }
                         pendingPort = connectionPort
-                        portPrefs.edit().putInt(store.file(identity, target!!.getString("device_key")).name, connectionPort).apply()
                         pendingSave = if (rememberPassword) RdpCredentials(user.trim(), domain.trim(), password) else null
                         lastPlayAudio = playAudio
                         val (vw, vh) = initialViewport()
@@ -1116,7 +1104,7 @@ class RdpActivity : ComponentActivity() {
                     )
                     RdpInfoRow(
                         label = stringResource(R.string.rdp_info_fps),
-                        value = RdpRates.formatFps(rates?.framesPerSecond),
+                        value = RdpRates.formatFps(rates?.framesPerSecond, running.quality.frameLimit),
                     )
                     RdpInfoRow(
                         label = stringResource(R.string.rdp_info_bitrate),

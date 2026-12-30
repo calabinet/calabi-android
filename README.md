@@ -37,6 +37,7 @@ Calabi for Android joins your phone to a private WireGuard mesh as a device — 
 - **Self-hosted & calabi.net** — scan an invite QR code in-app (`zxing-android-embedded`), open a `calabi://join` link, or sign in to a calabi.net organization.
 - **Mesh file transfers** — send and receive files between online devices in your mesh.
 - **Native Windows RDP** — connect to your own Windows desktops over the mesh with portrait sign-in, landscape fullscreen workspace, trackpad/direct-touch controls, Chinese IME text input, and quality presets.
+- **Remote control of your own computers** — see and control your own Mac (macOS 12.3 or later), or use a high frame rate connection to your own Windows computers, with nobody at the other end. Both are off until turned on at the computer to be controlled, which needs Calabi Desktop 3.8.0 or later.
 - **10 UI languages** — English, Simplified and Traditional Chinese, German, Spanish, French, Italian, Japanese, Korean, and Portuguese.
 
 See [apps/client-android/README.md](apps/client-android/README.md) for detailed UI, remote desktop, i18n checks, and application architecture notes.

@@ -7,5 +7,4 @@
     <string name="rdp_zoom_in">확대</string>
     <string name="rdp_zoom_out">축소</string>
     <string name="rdp_port">포트</string>
-    <string name="rdp_port_invalid">1~65535 사이의 포트를 입력하세요.</string>
 </resources>

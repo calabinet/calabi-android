@@ -55,6 +55,9 @@ internal class RdpViewport {
     private var preImePixelScale = 0f
     private var stableHeight = 0
     private var stablePixelScale = 0f
+    // The tallest the view has been at this width, keyboard closed: it outlives a change of the
+    // remote size, which may well arrive while the keyboard is open.
+    private var fullHeight = 0
 
     fun configure(width: Int, height: Int, remoteWidth: Int, remoteHeight: Int) {
         val previousFit = fit
@@ -62,6 +65,7 @@ internal class RdpViewport {
         // An IME shrinking height keeps width identical; only treat a true width+aspect change as rotation.
         val orientationFlipped = this.width > 0 && this.height > 0 &&
             width != this.width && ((width > height) != (this.width > this.height))
+        fullHeight = if (width != this.width) height else maxOf(fullHeight, height)
         this.width = width; this.height = height
         this.remoteWidth = remoteWidth; this.remoteHeight = remoteHeight
         if (changedRemote) {
@@ -87,7 +91,9 @@ internal class RdpViewport {
             preImePanX = panX
             preImePanY = panY
             preImeOriginalSize = originalSize
-            preImePixelScale = maxOf(stablePixelScale, previousPixelScale, pixelScale)
+            val fullFit = if (originalSize) 0f else
+                minOf(width.toFloat() / remoteWidth, fullHeight.toFloat() / remoteHeight)
+            preImePixelScale = maxOf(stablePixelScale, previousPixelScale, pixelScale, fullFit * zoom)
         }
         // Anchor against preImeZoom (not the inflated IME zoom) so as the keyboard animates closed
         // and `fit` grows back, `pixelScale = fit * zoom` stays constant instead of blowing up then snapping.

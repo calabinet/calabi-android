@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mac_remote_account">Mac 账号</string>
+    <string name="mac_remote_login_hint">请输入此 Mac 的账号名称与密码。远程期间 Mac 物理屏幕将全程遮盖，结束时自动锁屏。</string>
+    <string name="mac_remote_connecting">正在连接 Mac…</string>
+    <string name="mac_remote_mesh_disconnected">请先连接组网。</string>
+    <string name="mac_remote_target_unavailable">当前无法远程控制此 Mac。</string>
+    <string name="mac_remote_unlock">解锁 Mac</string>
+    <string name="mac_remote_unlock_failed">未能解锁 Mac，请重试。</string>
+    <string name="mac_remote_lid_closed">Mac 合着盖且没有接电源，系统不会点亮屏幕，画面不会更新，输入密码也无法解锁。请给 Mac 接上电源，或打开盖子。</string>
+    <string name="mac_remote_locked_hint">Mac 已锁屏，请打开控制菜单解锁。</string>
+    <string name="mac_remote_ended">远程会话已结束。</string>
+    <string name="mac_remote_err_wrong_password">Mac 账号或密码不正确。</string>
+    <string name="mac_remote_err_too_many_attempts">密码错误次数过多，请 5 分钟后再试。</string>
+    <string name="mac_remote_err_refused">此 Mac 未开启远程控制。</string>
+    <string name="mac_remote_err_permissions">此 Mac 缺少屏幕录制或辅助功能权限。</string>
+    <string name="mac_remote_err_other_user">当前有其他用户正在使用此 Mac。</string>
+    <string name="mac_remote_err_busy">此 Mac 已有其他远程控制会话正在进行。</string>
+    <string name="mac_remote_err_login_window">此 Mac 当前无人登录，请先在 Mac 上登录系统。</string>
+    <string name="mac_remote_err_disconnected">与 Mac 的连接已断开。</string>
+    <string name="mac_remote_display_label">显示器</string>
+    <string name="mac_remote_ctrl_as_cmd">将 Ctrl 当作 ⌘（Command）</string>
+    <string name="mac_remote_ctrl_as_cmd_hint">外接键盘时，Ctrl+C/V/A 等快捷键自动映射为 Mac 的 ⌘ 键</string>
+    <string name="mac_remote_login_waking">正在连接，Mac 的屏幕唤醒可能要几秒。</string>
+    <string name="mac_remote_login_manual">显示登录窗口，我自己登录</string>
+    <string name="mac_remote_err_login_window_off">此 Mac 未开启「无人登录时远程登录」选项。</string>
+    <string name="mac_remote_err_screen_sharing_off">此 Mac 未开启系统「屏幕共享」（系统设置 > 通用 > 共享）。</string>
+    <string name="mac_remote_err_handover_timeout">等待 Mac 切换至桌面超时，请重试。</string>
+    <string name="mac_remote_connecting_named">正在连接 %1$s…</string>
+    <string name="mac_remote_handover_hint">刚登录的 Mac 要先把桌面加载好，通常需要 20 到 40 秒，期间 Mac 的屏幕保持黑屏。</string>
+    <string name="mac_remote_login_manual_hint">自动登录没有成功，请在画面里手动登录：点用户头像，输入密码。</string>
+    <string name="mac_remote_audio_not_muted">这台 Mac 的扬声器无法静音，声音会在两边同时播放。</string>
+    <string name="mac_remote_audio_unsupported">这台 Mac 的系统低于 macOS 13，不能传送声音。</string>
+    <string name="mac_remote_audio_failed">这台 Mac 的声音没能传过来，画面和操作不受影响。</string>
+    <string name="mac_remote_audio_old_mac">这台 Mac 上的 Calabi 版本较旧，不能传送声音；更新后即可。</string>
+    <string name="mac_remote_audio_no_decoder">当前设备无法解码远程 Mac 的声音。</string>
+    <string name="mac_remote_fps120_title">切换到 120 fps？</string>
+    <string name="mac_remote_fps120_body">120 fps 对网络带宽和稳定性要求较高，Wi-Fi 或跨网环境下容易出现卡顿或掉帧。日常办公和观看网页视频建议使用 60 fps。确定切换到 120 fps 吗？</string>
+    <string name="mac_remote_fps120_confirm">确定</string>
+    <string name="mac_remote_codec">视频编码</string>
+    <string name="mac_remote_codec_auto">自动</string>
+    <string name="mac_remote_codec_hint">当前生效：%1$s。支持在线热切换，无需重连。</string>
+    <string name="mac_remote_codec_v1_hint">当前被控端仅支持旧版 H.264 协议。</string>
+    <string name="mac_remote_codec_unsupported_both">当前主控端和被控端均不支持 %1$s，无法切换。</string>
+    <string name="mac_remote_codec_unsupported_controller">当前主控端不支持 %1$s 硬件解码，无法切换。</string>
+    <string name="mac_remote_codec_unsupported_host">当前被控端不支持 %1$s 编码，无法切换。</string>
+    <string name="mac_remote_codec_unsupported_v1">当前被控端版本仅支持 H.264，无法切换到 %1$s。</string>
+    <string name="mac_remote_graphics_hw">%1$s · 硬解</string>
+    <string name="mac_remote_graphics_sw">%1$s · 软解</string>
+    <string name="mac_remote_step_mac_connected">已连接 Mac</string>
+    <string name="mac_remote_step_mac_signin">登录 Mac</string>
+</resources>
+
+

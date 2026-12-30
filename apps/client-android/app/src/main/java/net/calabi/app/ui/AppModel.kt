@@ -26,6 +26,9 @@ data class Device(
     val rttMicros: Long,
     val ownerEmail: String = "",
     val remoteLoginKey: String? = null,
+    val remoteMacKey: String? = null,
+    /** A Windows computer of one's own, which also takes the high frame rate session. */
+    val remoteWinKey: String? = null,
     /** Live transport endpoint (e.g. "192.168.1.18:63291" or relay addr). */
     val endpoint: String = "",
     val relayRttMicros: Long = 0,
@@ -87,6 +90,8 @@ class AppModel(val actions: UiActionState) {
         private set
     private var liveRevision = 0L
     private var remoteLoginKeys by mutableStateOf<Map<String, String>>(emptyMap())
+    private var remoteMacKeys by mutableStateOf<Map<String, String>>(emptyMap())
+    private var remoteWinKeys by mutableStateOf<Map<String, String>>(emptyMap())
     var nodes by mutableStateOf<JSONArray?>(null)
         private set
     var nodesError by mutableStateOf<String?>(null)
@@ -182,7 +187,7 @@ class AppModel(val actions: UiActionState) {
     /** Owners, admins and auditors see the org's tunnels; everyone else their own. */
     val seesOnlyOwnTunnels: Boolean get() = role.isNotBlank() && role !in setOf("owner", "admin", "auditor")
 
-    val devices: List<Device> get() = joinDevices(nodes, connection, remoteLoginKeys)
+    val devices: List<Device> get() = joinDevices(nodes, connection, remoteLoginKeys, remoteMacKeys, remoteWinKeys)
     val activeOrg: Org? get() = orgs.firstOrNull { it.id == activeOrgId }
 
     suspend fun refreshLive() {
@@ -192,10 +197,28 @@ class AppModel(val actions: UiActionState) {
         val loginTargets = if (requested && m.optString("state") == "connected") {
             CoreClient.call("GET", "/v1/remote/rdp/targets").json().optJSONArray("items")
         } else null
+        val macTargets = if (requested && m.optString("state") == "connected") {
+            CoreClient.call("GET", "/v1/remote/mac/targets").json().optJSONArray("items")
+        } else null
+        val winTargets = if (requested && m.optString("state") == "connected") {
+            CoreClient.call("GET", "/v1/remote/win-native/targets").json().optJSONArray("items")
+        } else null
         if (revision != liveRevision) return
         remoteLoginKeys = buildMap {
             for (i in 0 until (loginTargets?.length() ?: 0)) {
                 val target = loginTargets?.optJSONObject(i) ?: continue
+                if (target.optBoolean("available") || target.optString("reason") == "certificate_unavailable") put(target.optString("overlay"), target.optString("device_key"))
+            }
+        }
+        remoteWinKeys = buildMap {
+            for (i in 0 until (winTargets?.length() ?: 0)) {
+                val target = winTargets?.optJSONObject(i) ?: continue
+                if (target.optBoolean("available")) put(target.optString("overlay"), target.optString("device_key"))
+            }
+        }
+        remoteMacKeys = buildMap {
+            for (i in 0 until (macTargets?.length() ?: 0)) {
+                val target = macTargets?.optJSONObject(i) ?: continue
                 if (target.optBoolean("available")) put(target.optString("overlay"), target.optString("device_key"))
             }
         }
@@ -279,6 +302,7 @@ class AppModel(val actions: UiActionState) {
         liveRevision++
         connection = null
         remoteLoginKeys = emptyMap()
+        remoteWinKeys = emptyMap()
         nodes = null
         // What was shown belongs to the organization just left.
         tunnels = null
@@ -393,7 +417,13 @@ class AppModel(val actions: UiActionState) {
  * The org's devices (GET /v1/mesh/nodes), whether or not this phone is connected,
  * annotated with this phone's live path to each.
  */
-private fun joinDevices(nodes: JSONArray?, connection: Connection?, remoteLoginKeys: Map<String, String>): List<Device> {
+private fun joinDevices(
+    nodes: JSONArray?,
+    connection: Connection?,
+    remoteLoginKeys: Map<String, String>,
+    remoteMacKeys: Map<String, String> = emptyMap(),
+    remoteWinKeys: Map<String, String> = emptyMap(),
+): List<Device> {
     val peersByOverlay = HashMap<String, JSONObject>()
     connection?.peers?.let { peers ->
         for (i in 0 until peers.length()) {
@@ -425,6 +455,8 @@ private fun joinDevices(nodes: JSONArray?, connection: Connection?, remoteLoginK
             rttMicros = peer?.optLong("rtt_micros") ?: 0,
             ownerEmail = n.optString("owner_email"),
             remoteLoginKey = remoteLoginKeys[overlay],
+            remoteMacKey = remoteMacKeys[overlay],
+            remoteWinKey = remoteWinKeys[overlay],
             endpoint = peer?.optString("endpoint").orEmpty(),
             relayRttMicros = peer?.optLong("relay_rtt_micros") ?: 0,
         )

@@ -7,5 +7,4 @@
     <string name="rdp_zoom_in">放大</string>
     <string name="rdp_zoom_out">缩小</string>
     <string name="rdp_port">端口</string>
-    <string name="rdp_port_invalid">请输入 1–65535 之间的端口。</string>
 </resources>

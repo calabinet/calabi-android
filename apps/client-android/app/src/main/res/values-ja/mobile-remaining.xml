@@ -86,12 +86,12 @@
     <string name="files_error_stale">この履歴は利用できません。一覧を更新して再試行してください。</string>
     <string name="files_error_interrupted">転送が中断されました。再試行できます。</string>
     <string name="files_error_generic">操作を完了できませんでした。再試行し、問題が続く場合は診断ログを確認してください。</string>
-    <string name="rdp_preview_title">リモートデスクトップ</string>
     <string name="rdp_original_pixels">元のピクセル (1:1)</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">次のキーまたはクリック</string>
     <string name="rdp_retry">再試行</string>
     <string name="remote_login">リモートログイン</string>
+    <string name="rdp_disabled">接続先のリモート デスクトップがオフです\n接続先の PC で「設定 → システム → リモート デスクトップ」をオンにして、もう一度お試しください。</string>
     <string name="rdp_certificate_missing">このコンピューターの検証済み RDP ID がありません。Calabi サービスを更新し、リモートデスクトップを有効にしてください。</string>
     <string name="rdp_windows_required">リモートデスクトップのホスト機能に対応した Windows 端末を選択してください。</string>
     <string name="rdp_auth_failed">Windows にログインできませんでした。ユーザー名、ドメイン、アカウントのパスワード（PIN ではありません）を確認してください。</string>
@@ -129,7 +129,6 @@
     <string name="rdp_fit">全体表示</string>
     <string name="rdp_gestures">ジェスチャー</string>
     <string name="rdp_gestures_hint">ダイレクトタッチ：タップ、1本指スワイプでWindowsをそのままスクロール、長押しで右クリックできます。ピンチで拡大縮小と同時に画面移動、拡大中は3本指ドラッグでも移動できます。トラックパッドに切替えると加速付きカーソルで精密操作でき、タップで左クリック、長押しまたは2本指タップで右クリック、2本指スワイプで慣性スクロールできます。隅のボタンはドラッグして左右端に配置できます。</string>
-    <string name="rdp_username">Windows ユーザー名</string>
     <string name="rdp_domain">ドメイン（任意）</string>
     <string name="rdp_background_expired">バックグラウンドで 60 秒経過したためセッションが終了しました。続けるには再接続してください。</string>
     <string name="rdp_identity_changed">端末の ID またはメッシュ接続が変わりました。ネットワークを確認して再接続してください。</string>

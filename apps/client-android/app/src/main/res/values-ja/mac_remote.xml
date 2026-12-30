@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mac_remote_account">Mac アカウント</string>
+    <string name="mac_remote_login_hint">macOS のアカウント名とパスワードでサインインします。セッション中 Mac の画面は覆われ、終了時に自動でロックされます。</string>
+    <string name="mac_remote_connecting">Mac に接続中…</string>
+    <string name="mac_remote_mesh_disconnected">先にメッシュに接続してください。</string>
+    <string name="mac_remote_target_unavailable">この Mac はリモート操作できません。</string>
+    <string name="mac_remote_unlock">Mac のロック解除</string>
+    <string name="mac_remote_unlock_failed">Mac のロックを解除できませんでした。</string>
+    <string name="mac_remote_lid_closed">Mac のふたが閉じていて電源につながれていないため、画面が点灯しません。映像は更新されず、パスワードを入力してもロックを解除できません。電源につなぐか、ふたを開いてください。</string>
+    <string name="mac_remote_locked_hint">この Mac はロックされています。コントロールを開いて解除してください。</string>
+    <string name="mac_remote_ended">リモートセッションが終了しました。</string>
+    <string name="mac_remote_err_wrong_password">Mac アカウントまたはパスワードが正しくありません。</string>
+    <string name="mac_remote_err_too_many_attempts">パスワードの誤りが多すぎます。5 分後にもう一度お試しください。</string>
+    <string name="mac_remote_err_refused">この Mac ではリモート操作が無効になっています。</string>
+    <string name="mac_remote_err_permissions">この Mac に画面収録またはアクセシビリティの権限がありません。</string>
+    <string name="mac_remote_err_other_user">別のユーザーがこの Mac にサインインしています。</string>
+    <string name="mac_remote_err_busy">この Mac では別のリモートセッションが進行中です。</string>
+    <string name="mac_remote_err_login_window">この Mac にサインインしているユーザーがいません。先に Mac でサインインしてください。</string>
+    <string name="mac_remote_err_disconnected">Mac との接続が切断されました。</string>
+    <string name="mac_remote_display_label">ディスプレイ</string>
+    <string name="mac_remote_ctrl_as_cmd">Ctrl を Command (⌘) として使用</string>
+    <string name="mac_remote_ctrl_as_cmd_hint">外付けキーボードの Ctrl+C/V/A を Mac の ⌘C/V/A として送信します</string>
+    <string name="mac_remote_login_waking">接続しています… Mac の画面が復帰するまで数秒かかる場合があります。</string>
+    <string name="mac_remote_login_manual">ログイン画面を表示して自分でログイン</string>
+    <string name="mac_remote_err_login_window_off">この Mac ではログイン画面からのリモートログインが無効です。</string>
+    <string name="mac_remote_err_screen_sharing_off">この Mac で画面共有がオフになっています（システム設定 > 一般 > 共有）。</string>
+    <string name="mac_remote_err_handover_timeout">Mac のデスクトップ表示を待機中にタイムアウトしました。</string>
+    <string name="mac_remote_connecting_named">%1$s に接続しています…</string>
+    <string name="mac_remote_handover_hint">ログイン直後の Mac はデスクトップを読み込むのに通常 20〜40 秒かかり、その間 Mac の画面は黒く保たれます。</string>
+    <string name="mac_remote_login_manual_hint">自動ログインに失敗しました。画面でユーザーを選択し、パスワードを入力してください。</string>
+    <string name="mac_remote_audio_not_muted">この Mac のスピーカーを消音できないため、両方のデバイスで音声が再生されます。</string>
+    <string name="mac_remote_audio_unsupported">この Mac は macOS 13 未満のため、音声を送信できません。</string>
+    <string name="mac_remote_audio_failed">この Mac の音声を受信できませんでした。画面と操作には影響ありません。</string>
+    <string name="mac_remote_audio_old_mac">この Mac の Calabi が古いため音声を送信できません。更新すると再生できます。</string>
+    <string name="mac_remote_audio_no_decoder">このデバイスではリモート Mac の音声をデコードできません。</string>
+    <string name="mac_remote_fps120_title">120 fps に切り替えますか？</string>
+    <string name="mac_remote_fps120_body">120 fps は高いネットワーク帯域と安定性を必要とし、Wi-Fi 環境ではカクつきやフレーム落ちが発生しやすくなります。通常作業や動画視聴には 60 fps をおすすめします。120 fps に切り替えますか？</string>
+    <string name="mac_remote_fps120_confirm">切り替える</string>
+    <string name="mac_remote_codec">映像コーデック</string>
+    <string name="mac_remote_codec_auto">自動</string>
+    <string name="mac_remote_codec_hint">使用中：%1$s。再接続せずに切り替えられます。</string>
+    <string name="mac_remote_codec_v1_hint">接続先の Mac は旧版の H.264 プロトコルを使っています。</string>
+    <string name="mac_remote_codec_unsupported_both">この端末も接続先の Mac も %1$s に対応していません。</string>
+    <string name="mac_remote_codec_unsupported_controller">この端末は %1$s のハードウェアデコードに対応していません。</string>
+    <string name="mac_remote_codec_unsupported_host">接続先の Mac は %1$s エンコードに対応していません。</string>
+    <string name="mac_remote_codec_unsupported_v1">接続先の Mac は旧版の H.264 のみ対応で、%1$s に切り替えられません。</string>
+    <string name="mac_remote_graphics_hw">%1$s · HW</string>
+    <string name="mac_remote_graphics_sw">%1$s · SW</string>
+    <string name="mac_remote_step_mac_connected">Mac に接続済み</string>
+    <string name="mac_remote_step_mac_signin">Mac にログイン中</string>
+</resources>
+
+

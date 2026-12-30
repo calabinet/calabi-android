@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mac_remote_account">Mac account</string>
+    <string name="mac_remote_login_hint">Sign in with your macOS account name and password. Your Mac screen stays covered during the session and locks when it ends.</string>
+    <string name="mac_remote_connecting">Connecting to Mac…</string>
+    <string name="mac_remote_mesh_disconnected">Connect to the mesh first.</string>
+    <string name="mac_remote_target_unavailable">This Mac is not available for remote control.</string>
+    <string name="mac_remote_unlock">Unlock Mac</string>
+    <string name="mac_remote_unlock_failed">Could not unlock the Mac.</string>
+    <string name="mac_remote_lid_closed">The Mac\'s lid is closed and it is on battery, so its screen stays off: the picture does not update, and typing the password does not unlock it. Plug in its power, or open the lid.</string>
+    <string name="mac_remote_locked_hint">This Mac is locked. Open Controls to unlock.</string>
+    <string name="mac_remote_ended">Remote session ended.</string>
+    <string name="mac_remote_err_wrong_password">Incorrect Mac account or password.</string>
+    <string name="mac_remote_err_too_many_attempts">Too many wrong passwords. Try again in 5 minutes.</string>
+    <string name="mac_remote_err_refused">Remote control is turned off on this Mac.</string>
+    <string name="mac_remote_err_permissions">This Mac is missing Screen Recording or Accessibility permissions.</string>
+    <string name="mac_remote_err_other_user">Another user is currently signed in on this Mac.</string>
+    <string name="mac_remote_err_busy">Another remote control session is already active on this Mac.</string>
+    <string name="mac_remote_err_login_window">No user is signed in on this Mac. Sign in on the Mac first.</string>
+    <string name="mac_remote_err_disconnected">Connection to the Mac was lost.</string>
+    <string name="mac_remote_display_label">Display</string>
+    <string name="mac_remote_ctrl_as_cmd">Use Ctrl as Command (⌘)</string>
+    <string name="mac_remote_ctrl_as_cmd_hint">For external keyboards: Ctrl+C/V/A act as ⌘C/V/A on Mac</string>
+    <string name="mac_remote_login_waking">Connecting… The Mac’s screen may take a few seconds to wake.</string>
+    <string name="mac_remote_login_manual">Show the login window and log in myself</string>
+    <string name="mac_remote_err_login_window_off">Remote login at the login window is turned off on this Mac.</string>
+    <string name="mac_remote_err_screen_sharing_off">macOS Screen Sharing is turned off on this Mac (System Settings > General > Sharing).</string>
+    <string name="mac_remote_err_handover_timeout">Timed out waiting for the Mac desktop to appear.</string>
+    <string name="mac_remote_connecting_named">Connecting to %1$s…</string>
+    <string name="mac_remote_handover_hint">A Mac that has just logged in loads its desktop first; this usually takes 20 to 40 seconds, and the Mac’s screen stays black meanwhile.</string>
+    <string name="mac_remote_login_manual_hint">The login did not go through by itself. Use the picture to log in: tap the user, type the password.</string>
+    <string name="mac_remote_audio_not_muted">This Mac’s speakers cannot be muted, so its sound plays on both devices.</string>
+    <string name="mac_remote_audio_unsupported">This Mac runs a version older than macOS 13 and cannot send its sound.</string>
+    <string name="mac_remote_audio_failed">This Mac’s sound could not be sent. The picture and control are not affected.</string>
+    <string name="mac_remote_audio_old_mac">This Mac runs an older Calabi that cannot send its sound. Update it to hear it here.</string>
+    <string name="mac_remote_audio_no_decoder">This device cannot decode the remote Mac’s sound.</string>
+    <string name="mac_remote_fps120_title">Switch to 120 fps?</string>
+    <string name="mac_remote_fps120_body">120 fps requires high network bandwidth and stability and may stutter or drop frames over Wi-Fi. 60 fps is recommended for daily work and web video. Switch to 120 fps anyway?</string>
+    <string name="mac_remote_fps120_confirm">Switch</string>
+    <string name="mac_remote_codec">Video codec</string>
+    <string name="mac_remote_codec_auto">Auto</string>
+    <string name="mac_remote_codec_hint">Active: %1$s. Hot-switches without reconnecting.</string>
+    <string name="mac_remote_codec_v1_hint">Remote Mac uses legacy H.264 protocol.</string>
+    <string name="mac_remote_codec_unsupported_both">Neither this device nor the remote Mac supports %1$s.</string>
+    <string name="mac_remote_codec_unsupported_controller">This device does not support %1$s hardware decoding.</string>
+    <string name="mac_remote_codec_unsupported_host">The remote Mac does not support %1$s encoding.</string>
+    <string name="mac_remote_codec_unsupported_v1">The remote Mac only supports legacy H.264 and cannot switch to %1$s.</string>
+    <string name="mac_remote_graphics_hw">%1$s · HW</string>
+    <string name="mac_remote_graphics_sw">%1$s · SW</string>
+    <string name="mac_remote_step_mac_connected">Mac connected</string>
+    <string name="mac_remote_step_mac_signin">Signing in to the Mac</string>
+</resources>
+
+

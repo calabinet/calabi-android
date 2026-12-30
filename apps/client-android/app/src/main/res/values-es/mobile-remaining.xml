@@ -86,12 +86,12 @@
     <string name="files_error_stale">Este registro ya no está disponible. Actualiza la lista y vuelve a intentarlo.</string>
     <string name="files_error_interrupted">La transferencia se interrumpió. Puedes volver a intentarlo.</string>
     <string name="files_error_generic">No se pudo completar la operación. Reintenta o revisa los registros de diagnóstico si persiste.</string>
-    <string name="rdp_preview_title">Escritorio remoto</string>
     <string name="rdp_original_pixels">Píxeles originales (1:1)</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">Siguiente tecla o clic</string>
     <string name="rdp_retry">Reintentar</string>
     <string name="remote_login">Inicio de sesión remoto</string>
+    <string name="rdp_disabled">Escritorio remoto está desactivado en el otro equipo\nEn el otro equipo, activa Escritorio remoto en Configuración → Sistema → Escritorio remoto y vuelve a intentarlo.</string>
     <string name="rdp_certificate_missing">El equipo no ha proporcionado una identidad RDP verificada. Actualiza su servicio Calabi y activa Escritorio remoto.</string>
     <string name="rdp_windows_required">Selecciona un dispositivo Windows que admita alojar Escritorio remoto.</string>
     <string name="rdp_auth_failed">Error al iniciar sesión en Windows. Comprueba usuario, dominio y contraseña de la cuenta (no el PIN).</string>
@@ -129,7 +129,6 @@
     <string name="rdp_fit">Ajustar</string>
     <string name="rdp_gestures">Gestos</string>
     <string name="rdp_gestures_hint">Toque directo: toca, desliza para desplazarte de forma nativa en Windows o mantén pulsado para clic derecho. Pellizca para hacer zoom y mover la vista a la vez, o arrastra con tres dedos para desplazarla. Cambia a Panel táctil para usar un cursor preciso con aceleración: toca para clic izquierdo, mantén pulsado o toca con dos dedos para clic derecho y desliza con dos dedos para desplazamiento suave. Arrastra el botón flotante a cualquier borde.</string>
-    <string name="rdp_username">Usuario de Windows</string>
     <string name="rdp_domain">Dominio (opcional)</string>
     <string name="rdp_background_expired">La sesión terminó tras 60 segundos en segundo plano. Reconecta para continuar.</string>
     <string name="rdp_identity_changed">Cambió la identidad del dispositivo o la conexión de malla. Comprueba la red y reconecta.</string>

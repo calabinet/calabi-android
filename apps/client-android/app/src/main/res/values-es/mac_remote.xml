@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mac_remote_account">Cuenta de Mac</string>
+    <string name="mac_remote_login_hint">Inicia sesión con el nombre y la contraseña de tu cuenta de macOS. La pantalla del Mac permanecerá cubierta durante la sesión y se bloqueará al terminar.</string>
+    <string name="mac_remote_connecting">Conectando con el Mac…</string>
+    <string name="mac_remote_mesh_disconnected">Conéctate primero a la red mesh.</string>
+    <string name="mac_remote_target_unavailable">Este Mac no está disponible para control remoto.</string>
+    <string name="mac_remote_unlock">Desbloquear Mac</string>
+    <string name="mac_remote_unlock_failed">No se pudo desbloquear el Mac.</string>
+    <string name="mac_remote_lid_closed">El Mac está cerrado y funciona con batería, por lo que su pantalla sigue apagada: la imagen no se actualiza y escribir la contraseña no lo desbloquea. Conéctalo a la corriente o ábrelo.</string>
+    <string name="mac_remote_locked_hint">Este Mac está bloqueado. Abre los controles para desbloquearlo.</string>
+    <string name="mac_remote_ended">La sesión remota ha finalizado.</string>
+    <string name="mac_remote_err_wrong_password">Cuenta o contraseña de Mac incorrectas.</string>
+    <string name="mac_remote_err_too_many_attempts">Demasiados intentos fallidos. Inténtalo de nuevo en 5 minutos.</string>
+    <string name="mac_remote_err_refused">El control remoto está desactivado en este Mac.</string>
+    <string name="mac_remote_err_permissions">A este Mac le faltan permisos de grabación de pantalla o accesibilidad.</string>
+    <string name="mac_remote_err_other_user">Otro usuario tiene sesión iniciada en este Mac.</string>
+    <string name="mac_remote_err_busy">Ya hay otra sesión de control remoto activa en este Mac.</string>
+    <string name="mac_remote_err_login_window">No hay ningún usuario conectado en este Mac. Inicia sesión en el Mac primero.</string>
+    <string name="mac_remote_err_disconnected">Se perdió la conexión con el Mac.</string>
+    <string name="mac_remote_display_label">Pantalla</string>
+    <string name="mac_remote_ctrl_as_cmd">Usar Ctrl como Comando (⌘)</string>
+    <string name="mac_remote_ctrl_as_cmd_hint">En teclados externos, Ctrl+C/V/A funcionan como ⌘C/V/A en Mac</string>
+    <string name="mac_remote_login_waking">Conectando… La pantalla del Mac puede tardar unos segundos en activarse.</string>
+    <string name="mac_remote_login_manual">Mostrar ventana de inicio e iniciar sesión yo</string>
+    <string name="mac_remote_err_login_window_off">El inicio de sesión remoto en la pantalla de inicio está desactivado en este Mac.</string>
+    <string name="mac_remote_err_screen_sharing_off">Pantalla compartida de macOS está desactivada en este Mac (Ajustes del Sistema > General > Compartir).</string>
+    <string name="mac_remote_err_handover_timeout">Tiempo de espera agotado al cambiar al escritorio del Mac.</string>
+    <string name="mac_remote_connecting_named">Conectando a %1$s…</string>
+    <string name="mac_remote_handover_hint">Un Mac recién iniciado carga primero su escritorio; suele tardar entre 20 y 40 segundos y la pantalla del Mac permanece en negro.</string>
+    <string name="mac_remote_login_manual_hint">El inicio automático falló. Inicia sesión en la imagen: toca el usuario y escribe la contraseña.</string>
+    <string name="mac_remote_audio_not_muted">No se pueden silenciar los altavoces de este Mac; el sonido se reproduce en ambos dispositivos.</string>
+    <string name="mac_remote_audio_unsupported">Este Mac tiene una versión anterior a macOS 13 y no puede enviar sonido.</string>
+    <string name="mac_remote_audio_failed">No se pudo recibir el sonido de este Mac. La imagen y el control no se ven afectados.</string>
+    <string name="mac_remote_audio_old_mac">Este Mac tiene una versión antigua de Calabi que no envía sonido. Actualízalo para escucharlo.</string>
+    <string name="mac_remote_audio_no_decoder">Este dispositivo no puede decodificar el sonido del Mac remoto.</string>
+    <string name="mac_remote_fps120_title">¿Cambiar a 120 fps?</string>
+    <string name="mac_remote_fps120_body">120 fps requiere gran ancho de banda y estabilidad de red, y puede presentar tirones o pérdida de fotogramas por Wi-Fi. Se recomienda 60 fps para el uso diario y vídeo web. ¿Cambiar a 120 fps de todos modos?</string>
+    <string name="mac_remote_fps120_confirm">Cambiar</string>
+    <string name="mac_remote_codec">Códec de vídeo</string>
+    <string name="mac_remote_codec_auto">Automático</string>
+    <string name="mac_remote_codec_hint">En uso: %1$s. Se cambia sin volver a conectar.</string>
+    <string name="mac_remote_codec_v1_hint">El Mac remoto usa el protocolo H.264 antiguo.</string>
+    <string name="mac_remote_codec_unsupported_both">Ni este dispositivo ni el Mac remoto admiten %1$s.</string>
+    <string name="mac_remote_codec_unsupported_controller">Este dispositivo no admite la descodificación por hardware de %1$s.</string>
+    <string name="mac_remote_codec_unsupported_host">El Mac remoto no admite la codificación %1$s.</string>
+    <string name="mac_remote_codec_unsupported_v1">El Mac remoto solo admite H.264 antiguo y no puede cambiar a %1$s.</string>
+    <string name="mac_remote_graphics_hw">%1$s · HW</string>
+    <string name="mac_remote_graphics_sw">%1$s · SW</string>
+    <string name="mac_remote_step_mac_connected">Mac conectado</string>
+    <string name="mac_remote_step_mac_signin">Iniciando sesión en el Mac</string>
+</resources>
+
+

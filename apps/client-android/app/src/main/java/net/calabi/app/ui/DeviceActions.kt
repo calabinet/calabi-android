@@ -92,11 +92,20 @@ fun DeviceActionsSheet(device: Device, fileDisabledReason: Int?, onDismiss: () -
             if (device.online && (device.path != null || device.endpoint.isNotBlank())) {
                 DevicePathCard(device)
             }
-            if (device.remoteLoginKey != null) {
+            val windowsKey = device.remoteLoginKey ?: device.remoteWinKey
+            if (windowsKey != null) {
                 PrimaryButton(stringResource(R.string.remote_login), enabled = device.online, onClick = {
                     onDismiss()
-                    context.startActivity(Intent(context, RdpActivity::class.java).putExtra("overlay", device.overlay)
-                        .putExtra("device_key", device.remoteLoginKey))
+                    context.startActivity(net.calabi.app.macremote.RemoteModes.windowsIntent(context, device.overlay, windowsKey,
+                        device.name, rdp = device.remoteLoginKey != null, frame = device.remoteWinKey != null))
+                })
+            } else if (device.remoteMacKey != null) {
+                PrimaryButton(stringResource(R.string.remote_login), enabled = device.online, onClick = {
+                    onDismiss()
+                    context.startActivity(Intent(context, net.calabi.app.macremote.MacRemoteActivity::class.java)
+                        .putExtra("overlay", device.overlay)
+                        .putExtra("device_key", device.remoteMacKey)
+                        .putExtra("device_name", device.name))
                 })
             }
             if (BuildConfig.FILE_TRANSFER_ENABLED) {

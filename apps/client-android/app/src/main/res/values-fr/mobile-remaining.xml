@@ -86,12 +86,12 @@
     <string name="files_error_stale">Cet élément n’est plus disponible. Actualisez la liste, puis réessayez.</string>
     <string name="files_error_interrupted">Le transfert a été interrompu. Vous pouvez réessayer.</string>
     <string name="files_error_generic">Impossible de terminer l’opération. Réessayez ou consultez les journaux de diagnostic si le problème persiste.</string>
-    <string name="rdp_preview_title">Bureau à distance</string>
     <string name="rdp_original_pixels">Pixels d’origine (1:1)</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">Prochaine touche ou clic</string>
     <string name="rdp_retry">Réessayer</string>
     <string name="remote_login">Connexion à distance</string>
+    <string name="rdp_disabled">Le Bureau à distance est désactivé sur le PC distant\nSur le PC distant, activez le Bureau à distance dans Paramètres → Système → Bureau à distance, puis réessayez.</string>
     <string name="rdp_certificate_missing">L’ordinateur n’a pas fourni d’identité RDP vérifiée. Mettez à jour son service Calabi et activez le Bureau à distance.</string>
     <string name="rdp_windows_required">Choisissez un appareil Windows prenant en charge l’hébergement du Bureau à distance.</string>
     <string name="rdp_auth_failed">Échec de la connexion Windows. Vérifiez le nom d’utilisateur, le domaine et le mot de passe du compte (pas le code PIN).</string>
@@ -129,7 +129,6 @@
     <string name="rdp_fit">Ajuster</string>
     <string name="rdp_gestures">Gestes</string>
     <string name="rdp_gestures_hint">Toucher direct : touchez, glissez pour faire défiler nativement sous Windows ou appuyez longuement pour un clic droit. Pincez pour zoomer et déplacer la vue ensemble, ou glissez à trois doigts pour la déplacer. Passez en Pavé tactile pour un curseur précis avec accélération : toucher pour clic gauche, appui long ou deux doigts pour clic droit, glisser à deux doigts pour défiler avec inertie. Glissez le bouton flottant sur un bord.</string>
-    <string name="rdp_username">Nom d’utilisateur Windows</string>
     <string name="rdp_domain">Domaine (facultatif)</string>
     <string name="rdp_background_expired">La session s’est terminée après 60 secondes en arrière-plan. Reconnectez-vous pour continuer.</string>
     <string name="rdp_identity_changed">L’identité de l’appareil ou la connexion maillée a changé. Vérifiez le réseau avant de vous reconnecter.</string>

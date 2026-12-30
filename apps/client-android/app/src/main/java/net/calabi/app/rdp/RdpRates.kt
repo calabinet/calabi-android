@@ -17,8 +17,10 @@ internal data class RdpRates(val framesPerSecond: Double, val megabitsPerSecond:
         fun formatResolution(width: Long, height: Long): String =
             if (width > 0 && height > 0) "$width × $height" else "—"
 
-        fun formatFps(fps: Double?): String =
+        /** [cap] is the session's frame limit, shown after the measured rate. */
+        fun formatFps(fps: Double?, cap: Int? = null): String =
             if (fps == null || !fps.isFinite() || fps < 0.0) "—"
+            else if (cap != null && cap > 0) String.format(Locale.US, "%.1f@%d fps", fps, cap)
             else String.format(Locale.US, "%.1f fps", fps)
 
         fun formatBitrate(mbps: Double?): String {

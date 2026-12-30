@@ -86,12 +86,12 @@
     <string name="files_error_stale">Questa voce non è più disponibile. Aggiorna l’elenco e riprova.</string>
     <string name="files_error_interrupted">Il trasferimento è stato interrotto. Puoi riprovare.</string>
     <string name="files_error_generic">Impossibile completare l’operazione. Riprova o controlla i log diagnostici se il problema persiste.</string>
-    <string name="rdp_preview_title">Desktop remoto</string>
     <string name="rdp_original_pixels">Pixel originali (1:1)</string>
     <string name="rdp_modifiers">Ctrl / Alt / Shift</string>
     <string name="rdp_modifier_hint">Prossimo tasto o clic</string>
     <string name="rdp_retry">Riprova</string>
     <string name="remote_login">Accesso remoto</string>
+    <string name="rdp_disabled">Desktop remoto è disattivato sul PC di destinazione\nSul PC di destinazione, attiva Desktop remoto in Impostazioni → Sistema → Desktop remoto e riprova.</string>
     <string name="rdp_certificate_missing">Il computer non ha fornito un’identità RDP verificata. Aggiorna il servizio Calabi e abilita Desktop remoto.</string>
     <string name="rdp_windows_required">Seleziona un dispositivo Windows che supporti l’hosting di Desktop remoto.</string>
     <string name="rdp_auth_failed">Accesso a Windows non riuscito. Controlla nome utente, dominio e password dell’account (non il PIN).</string>
@@ -129,7 +129,6 @@
     <string name="rdp_fit">Adatta</string>
     <string name="rdp_gestures">Gesti</string>
     <string name="rdp_gestures_hint">Tocco diretto: tocca, scorri in modo nativo su Windows o tieni premuto per il clic destro. Pizzica per ingrandire e spostare la vista insieme, oppure trascina con tre dita per spostarla. Passa a Trackpad per un cursore preciso con accelerazione: tocca per clic sinistro, tieni premuto o tocca con due dita per clic destro, scorri con due dita con inerzia. Trascina il pulsante flottante su un bordo.</string>
-    <string name="rdp_username">Nome utente Windows</string>
     <string name="rdp_domain">Dominio (facoltativo)</string>
     <string name="rdp_background_expired">Sessione terminata dopo 60 secondi in background. Riconnettiti per continuare.</string>
     <string name="rdp_identity_changed">L’identità del dispositivo o la connessione mesh è cambiata. Controlla la rete e riconnettiti.</string>

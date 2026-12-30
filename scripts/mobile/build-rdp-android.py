@@ -7,6 +7,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from rdp_mediacodec_patch import apply as patch_mediacodec
@@ -45,17 +46,23 @@ def main():
     parser.add_argument('--abi', choices=['arm64-v8a'], default='arm64-v8a')
     parser.add_argument('--test-clipboard', action='store_true')
     args = parser.parse_args()
-    if not os.environ.get('CALABI_BUILD_LEASE'):
+    if sys.platform == 'win32' and not os.environ.get('CALABI_BUILD_LEASE'):
         raise SystemExit('Use build-rdp-android.ps1 for the shared build lease')
     tools = json.loads((APP / 'mobile-toolchain.json').read_text())
     ndk = args.android_home / 'ndk' / tools['ndk']
-    llvm = ndk / 'toolchains/llvm/prebuilt/windows-x86_64/bin'
-    for name, url, digest in SOURCES:
+    host_tag = 'windows-x86_64' if sys.platform == 'win32' else 'darwin-x86_64'
+    llvm = ndk / 'toolchains/llvm/prebuilt' / host_tag / 'bin'
+    curl_bin = 'curl.exe' if sys.platform == 'win32' else 'curl'
+    active_sources = SOURCES if sys.platform == 'win32' else SOURCES[:2]
+    for name, url, digest in active_sources:
         archive = DOWNLOADS / name
         archive.parent.mkdir(parents=True, exist_ok=True)
         if not archive.exists():
             part = archive.with_suffix('.part')
-            run(['curl.exe', '-fL', '--retry', '2', '--connect-timeout', '20', '--max-time', '300', url, '-o', part])
+            curl_args = [curl_bin, '-fL', '--retry', '3', '--connect-timeout', '20', '--max-time', '1200']
+            if sys.platform != 'win32':
+                curl_args += ['-C', '-']
+            run(curl_args + [url, '-o', part])
             part.replace(archive)
         if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
             raise SystemExit(f'Source hash mismatch: {name}')
@@ -67,36 +74,46 @@ def main():
         if not (directory / entrypoint).is_file():
             WORK.mkdir(parents=True, exist_ok=True)
             with tarfile.open(archive) as source:
-                source.extractall(WORK, filter='data')
+                if hasattr(tarfile, 'data_filter'):
+                    source.extractall(WORK, filter='data')
+                else:
+                    source.extractall(WORK)
     sdk = WORK / args.abi / 'sdk'
     ssl = WORK / 'openssl-3.6.5'
     # Each ABI has independent generated makefiles; source downloads stay shared.
     ssl_build = WORK / args.abi / 'openssl'
     ssl_build.mkdir(parents=True, exist_ok=True)
     target = 'android-arm64'
-    bash = Path(shutil.which('git')).parents[1] / 'bin/bash.exe'
     env = dict(os.environ)
-    env['MSYS2_ENV_CONV_EXCL'] = 'PERL5LIB'
-    ndk_unix = ndk.resolve().as_posix()
-    env['ANDROID_NDK_ROOT'] = '/' + ndk_unix[0].lower() + ndk_unix[2:]
-    perl_lib = (WORK / 'Locale-Maketext-Simple-0.21/lib').as_posix()
-    env['PERL5LIB'] = '/' + perl_lib[0].lower() + perl_lib[2:]
-    maker_lib = (WORK / 'ExtUtils-MakeMaker-7.76/lib').as_posix()
-    env['PERL5LIB'] += ':/' + maker_lib[0].lower() + maker_lib[2:]
-    for module in (WORK / 'perl-5.40.3/cpan').iterdir():
-        if module.name.lower().startswith(('pod-', 'podlators')):
-            path = (module / 'lib').as_posix()
-            env['PERL5LIB'] += ':/' + path[0].lower() + path[2:]
+    if sys.platform == 'win32':
+        bash = Path(shutil.which('git')).parents[1] / 'bin/bash.exe'
+        env['MSYS2_ENV_CONV_EXCL'] = 'PERL5LIB'
+        ndk_unix = ndk.resolve().as_posix()
+        env['ANDROID_NDK_ROOT'] = '/' + ndk_unix[0].lower() + ndk_unix[2:]
+        perl_lib = (WORK / 'Locale-Maketext-Simple-0.21/lib').as_posix()
+        env['PERL5LIB'] = '/' + perl_lib[0].lower() + perl_lib[2:]
+        maker_lib = (WORK / 'ExtUtils-MakeMaker-7.76/lib').as_posix()
+        env['PERL5LIB'] += ':/' + maker_lib[0].lower() + maker_lib[2:]
+        for module in (WORK / 'perl-5.40.3/cpan').iterdir():
+            if module.name.lower().startswith(('pod-', 'podlators')):
+                path = (module / 'lib').as_posix()
+                env['PERL5LIB'] += ':/' + path[0].lower() + path[2:]
+        ndk_bin = shlex.quote(env['ANDROID_NDK_ROOT'] + '/toolchains/llvm/prebuilt/windows-x86_64/bin')
+        perl_bin = '/usr/bin/perl'
+    else:
+        bash = Path('/bin/bash')
+        env['ANDROID_NDK_ROOT'] = str(ndk.resolve())
+        ndk_bin = shlex.quote(str(llvm))
+        perl_bin = shutil.which('perl') or '/usr/bin/perl'
     env['PATH'] = str(llvm) + os.pathsep + str(Path(shutil.which('cmake')).parent) + os.pathsep + env['PATH']
     if not (sdk / 'lib/libcrypto.a').exists():
         configure = shlex.quote((ssl / 'Configure').as_posix())
         prefix = shlex.quote(sdk.as_posix())
         # Git Bash must use its MSYS Perl and NDK clang, even when a Windows
         # runner has Strawberry Perl or another LLVM earlier in its host PATH.
-        ndk_bin = shlex.quote(env['ANDROID_NDK_ROOT'] + '/toolchains/llvm/prebuilt/windows-x86_64/bin')
         script = (f'export ANDROID_NDK_ROOT={shlex.quote(env["ANDROID_NDK_ROOT"])}; '
                   f'export PATH={ndk_bin}:/usr/bin:"$PATH"; '
-                  f'/usr/bin/perl {configure} {target} -D__ANDROID_API__=26 no-shared no-module no-tests no-apps no-docs --prefix={prefix} --libdir=lib && make -j8 && make install_sw')
+                  f'{perl_bin} {configure} {target} -D__ANDROID_API__=26 no-shared no-module no-tests no-apps no-docs --prefix={prefix} --libdir=lib && make -j8 && make install_sw')
         run([bash, '--noprofile', '--norc', '-c', script], cwd=ssl_build, env=env)
     source = WORK / 'freerdp-3.33.0'
     patch_mediacodec(source, DOWNLOADS / 'freerdp-3.33.0.tar.xz')
@@ -135,9 +152,11 @@ def main():
     for lib in ('libfreerdp3.so', 'libwinpr3.so', 'libfreerdp-client3.so'):
         shutil.copy2(sdk / 'lib' / lib, output / lib)
     shutil.copy2(native / 'libcalabi-rdp.so', output / 'libcalabi-rdp.so')
+    strip_bin = llvm / ('llvm-strip.exe' if sys.platform == 'win32' else 'llvm-strip')
     for lib in output.glob('*.so'):
-        run([llvm / 'llvm-strip.exe', '--strip-unneeded', lib])
+        run([strip_bin, '--strip-unneeded', lib])
     licenses = APP / 'app/src/main/assets/licenses'
+    licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source / 'LICENSE', licenses / 'FreeRDP.txt')
     shutil.copy2(ssl / 'LICENSE.txt', licenses / 'OpenSSL.txt')
     (output.parent / 'build.json').write_text(json.dumps({
