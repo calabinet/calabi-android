@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.7.0 — Unreleased
+## 3.7.0 — 2026-12-29
 
 - **Added** — Remote control of your own Mac from the phone, with touch and trackpad gestures, a keyboard bar with the Mac modifier and function keys, and sign-in from the lock screen. It must be turned on at that Mac, which needs desktop 3.8.0 and macOS 12.3 or later.
 - **Added** — A high frame rate connection to your own Windows computers, next to the existing remote desktop connection. It must be turned on at that computer, which needs desktop 3.8.0.
